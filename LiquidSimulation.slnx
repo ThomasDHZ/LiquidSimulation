@@ -8,8 +8,10 @@
   </Folder>
   <Folder Name="/Assets/RenderPass/">
     <File Path="Assets/RenderPass/HdrRenderPass.json" />
+    <File Path="Assets/RenderPass/LiquidRenderPass.json" />
   </Folder>
   <Folder Name="/Assets/RenderPipeline/">
+    <File Path="Assets/Pipelines/LiquidPipeline.json" />
     <File Path="Assets/RenderPipeline/HdrPipeline.json" />
   </Folder>
   <Folder Name="/Assets/Shaders/">
@@ -19,11 +21,13 @@
     <File Path="Shaders/LiquidParticleShader.vert" />
   </Folder>
   <Folder Name="/Assets/Shaders/Includes/">
-    <File Path="Shaders/BindlessHelpers.glsl" />
     <File Path="Shaders/Constants.glsl" />
+    <File Path="Shaders/Lights.glsl" />
     <File Path="Shaders/MaterialPropertiesBuffer.glsl" />
+    <File Path="Shaders/MemoryPool.glsl" />
     <File Path="Shaders/MemoryPoolBindings.glsl" />
     <File Path="Shaders/MeshPropertiesBuffer.glsl" />
+    <File Path="Shaders/SceneDataBuffer.glsl" />
   </Folder>
   <Project Path="../VulkanEngineCore/VulkanEngineCore/VulkanEngineCore.vcxproj" Id="526bff96-6c33-482d-9bec-29a6d553f16a" />
   <Project Path="../VulkanGameEngine/VulkanEngineDLL/VulkanEngineDLL.vcxproj" Id="d22b29fb-1f02-471c-81ac-a352862f6951">

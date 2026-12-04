@@ -1,3 +1,16 @@
+#ifndef MaterialPropertiesBufferInclude
+#define MaterialPropertiesBufferInclude
+
+#extension GL_ARB_separate_shader_objects : enable
+#extension GL_EXT_nonuniform_qualifier : enable
+#extension GL_ARB_gpu_shader_int64 : require
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+#include "MemoryPool.glsl"
+#include "MemoryPoolBindings.glsl"
+
 struct ImportMaterial
 {
     vec3  Albedo;
@@ -101,8 +114,8 @@ struct PackedMaterial
     uint AlbedoTextureId;
     uint NormalTextureId;
     uint MroTextureId;
-    uint ClearCoatOrTranslucentTextureId;
-    uint SubSurfaceScatteringOrTranslucentPropertiesTextureId;
+    uint ClearCoatTextureId;
+    uint SubSurfaceScatteringTextureId;
     uint SubSurfaceScatteringPropertiesTextureId;
     uint SheenTextureId;
     uint AnisotropyTextureId;
@@ -111,9 +124,13 @@ struct PackedMaterial
     uint TranslucentPropertiesTextureId;
     uint ShadingModel;
     uint FeatureMask;
+    uint _pad0;
+    uint _pad1;
+    uint _pad2;
     vec3 ClearcoatTint;
     float IOR;
     float AlphaCutOff;
+    float _pad3;
 };
 
 struct Material
@@ -174,6 +191,96 @@ struct CubeMapMaterial
     uint IrradianceMapId;
     uint PrefilterMapId;
 };
+
+layout(buffer_reference, std430, buffer_reference_align = 16) readonly buffer MaterialProperitiesBufferRef
+{
+    MemoryPoolHeader Header;
+    PackedMaterial data[];
+};
+
+PackedMaterial GetMaterialProperitiesBuffer(uint64_t bufferPtr, uint index)
+{
+    MaterialProperitiesBufferRef ref = MaterialProperitiesBufferRef(bufferPtr);
+    return ref.data[index];
+}
+
+vec2 OctahedronEncode(vec3 normal)
+{
+    vec2 f = normal.xy / (abs(normal.x) + abs(normal.y) + abs(normal.z));
+    return (normal.z < 0.0) ? (1.0 - abs(f.yx)) * sign(f) : f;
+}
+
+vec3 OctahedronDecode(vec2 f)
+{
+    vec3 n;
+    n.xy = f.xy;
+    n.z = 1.0 - abs(f.x) - abs(f.y);
+    n.xy = (n.z < 0.0) ? (1.0 - abs(n.yx)) * sign(n.xy) : n.xy;
+    return normalize(n);
+}
+
+vec2 Unpack8bitPair(float packed)
+{
+    uint combined = uint(packed * 65535.0 + 0.5);
+    float high = float((combined >> 8) & 0xFFu) / 255.0;
+    float low = float(combined & 0xFFu) / 255.0;
+    return vec2(high, low);
+}
+
+float Pack8bitPair(float high, float low)
+{
+    uint u_high = uint(high * 255.0 + 0.5) & 0xFFu;
+    uint u_low = uint(low * 255.0 + 0.5) & 0xFFu;
+    return float((u_high << 8) | u_low) / 65535.0;
+}
+
+BakedMaps UnpackBakedMaterial(PackedMaterial p, vec2 uv)
+{
+    vec4 albedo = texture(TextureMap[p.AlbedoTextureId], uv);
+    vec4 nrm = textureLod(TextureMap[p.NormalTextureId], uv, 0.0);
+    vec4 mro = textureLod(TextureMap[p.MroTextureId], uv, 0.0);
+    vec4 coat = textureLod(TextureMap[p.ClearCoatTextureId], uv, 0.0);
+    vec4 sssCol = textureLod(TextureMap[p.SubSurfaceScatteringTextureId], uv, 0.0);
+    vec4 sssPr = textureLod(TextureMap[p.SubSurfaceScatteringPropertiesTextureId], uv, 0.0);
+    vec4 sheen = textureLod(TextureMap[p.SheenTextureId], uv, 0.0);
+    vec4 aniso = textureLod(TextureMap[p.AnisotropyTextureId], uv, 0.0);
+    vec4 emis = textureLod(TextureMap[p.EmissionTextureId], uv, 0.0);
+
+    BakedMaps m;
+    m.Albedo = albedo.rgb;
+    m.Alpha = albedo.a;
+    m.Emission = emis.rgb * emis.a;
+
+    m.TangentNormal = OctahedronDecode(nrm.xy * 2.0 - 1.0);
+    m.NormalStrength = nrm.b;
+    m.Height = nrm.a;
+
+    m.Metallic = mro.r;
+    m.Roughness = mro.g;
+    m.AO = mro.b;
+    m.IORNorm = mro.a;
+
+    m.SheenColor = sheen.rgb;
+    m.SheenWeight = sheen.a;
+
+    m.SSSColor = sssCol.rgb;
+    m.SSSWeight = sssPr.r;
+    m.SSSProfile = sssPr.g;
+    m.Thickness = sssPr.b;
+    m.SheenRoughness = sssPr.a;
+
+    m.CoatWeight = coat.r;
+    m.CoatRoughness = coat.g;
+    m.CoatDarkening = coat.b;
+
+    m.Anisotropy = aniso.r;
+    m.AnisotropyRotation = aniso.g;
+    m.ThinFilmWeight = aniso.b;
+    m.ThinFilmThickness = aniso.a;
+
+    m.FeatureMask = p.FeatureMask;
+    return m;
+}
 
 float DistributionGGX(vec3 N, vec3 H, float roughness)
 {
@@ -268,4 +375,4 @@ vec3 ClearCoat(Material material, vec3 N, vec3 V, vec3 L, vec3 H, vec3 radiance,
     vec3  spec  = (NDF * G * Fc) / max(4.0 * NdotV * NdotL, 1e-4);
     return spec * material.CoatColor * material.CoatWeight * radiance * NdotL;
 }
-
+#endif

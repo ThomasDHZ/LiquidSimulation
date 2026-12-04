@@ -71,9 +71,10 @@ void UpdateImGui()
 
 void LoadScene()
 {
-    RenderPassLoader renderPassLoader = fileSystem.LoadJsonFile("RenderPass/HdrRenderPass.json").get<RenderPassLoader>();
-    levelSystem.LoadRenderPass(renderPassLoader);
     fluidSimulation.StartUp(64 * 64);
+    std::optional<MemoryPoolLoader> memoryPool = memoryPoolSystem.GetMemoryPoolInfo();
+    renderSystem.LoadRenderPass("RenderPass/LiquidRenderPass.json", memoryPool);
+    renderSystem.LoadRenderPass("RenderPass/HdrRenderPass.json", memoryPool);
 }
 
 void Update(float deltaTime)

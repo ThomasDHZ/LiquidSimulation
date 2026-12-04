@@ -1,0 +1,149 @@
+{
+  "Name": "LiquidRenderPass",
+  "OneTimeDraw": false,
+  "RenderPassId": "bf25a4b7-e559-4117-8e85-8b0e948ce597",
+  "RenderPassResolution": [
+    0,
+    0
+  ],
+  "AttachmentList": [
+    {
+      "AttachmentName": "Liquid Attachment",
+      "RenderedTextureId": "6d2051be-cc66-40e2-885d-b77bb4d87bf0",
+      "MipMapCount": 1,
+      "TextureType": 1,
+      "TextureUsageType": 1,
+      "RenderAttachmentTypes": [
+        0
+      ],
+      "TextureByteLayout": 44,
+      "LoadOp": 1,
+      "StoreOp": 0,
+      "SamplerCreateInfo": {
+        "sType": 31,
+        "pNext": null,
+        "flags": 0,
+        "magFilter": 1,
+        "minFilter": 1,
+        "mipmapMode": 1,
+        "addressModeU": 2,
+        "addressModeV": 2,
+        "addressModeW": 2,
+        "mipLodBias": 0.0,
+        "anisotropyEnable": 0,
+        "maxAnisotropy": 1.0,
+        "compareEnable": 0,
+        "compareOp": 7,
+        "minLod": 0.0,
+        "maxLod": 1.0,
+        "borderColor": 2,
+        "unnormalizedCoordinates": 0
+      },
+      "FinalLayout": 5,
+      "SampleCount": 0,
+      "UseMipMaps": false,
+      "IsSkyBox": false
+    }
+  ],
+  "SubpassDependencyList": [
+    {
+      "srcSubpass": 4294967295,
+      "dstSubpass": 0,
+      "srcStageMask": 1,
+      "dstStageMask": 1024,
+      "srcAccessMask": 0,
+      "dstAccessMask": 256,
+      "dependencyFlags": 1
+    },
+    {
+      "srcSubpass": 0,
+      "dstSubpass": 4294967295,
+      "srcStageMask": 1024,
+      "dstStageMask": 128,
+      "srcAccessMask": 256,
+      "dstAccessMask": 32,
+      "dependencyFlags": 1
+    }
+  ],
+  "PipelineList": [
+    "Pipelines/LiquidPipeline.json"
+  ],
+  "PipelinePackageList": [
+    {
+      "PipelinePackageName": null,
+      "PipelinePackageId": "8789072f-ee0d-4592-a760-1dd2dff83afe",
+      "PipelineList": [
+        {
+          "PipelineType": 0,
+          "PipelineId": "554b93e1-eaae-4959-b362-7877b5f731da"
+        }
+      ]
+    }
+  ],
+  "SubPassList": [
+    [
+      {
+        "RenderPassDrawFlags": 128,
+        "PipelinePackageId": "8789072f-ee0d-4592-a760-1dd2dff83afe",
+        "MeshType": 5,
+        "ShaderPushConstant": null,
+        "PushConstantUpdates": [],
+        "InputAttachmentList": [],
+        "InputTextureList": [],
+        "OutputTextureList": [],
+        "CustomDrawCommand": null,
+        "CustomDrawCommandContext": {
+          "RenderPassId": "00000000-0000-0000-0000-000000000000",
+          "TextureAttachmentId": "00000000-0000-0000-0000-000000000000",
+          "TileSize": 0.0
+        },
+        "OffScreenRenderPass": true,
+        "UseCustomDrawCommand": false,
+        "AlphaRenderPass": false
+      }
+    ]
+  ],
+  "ShaderList": [
+    {
+      "ShaderId": "3a278376-6eab-488c-9364-3bc47b1759fb",
+      "ShaderFile": "Shaders/LiquidParticleShaderVert.spv",
+      "ShaderStage": 1
+    },
+    {
+      "ShaderId": "4844f93c-c46e-4564-a042-7110ce294ac1",
+      "ShaderFile": "Shaders/LiquidParticleShaderFrag.spv",
+      "ShaderStage": 16
+    }
+  ],
+  "ClearValueList": [
+    {
+      "ClearColorType": 0,
+      "ClearValue": {
+        "Color": {
+          "Float32_0": 1.0,
+          "Float32_1": 0.0,
+          "Float32_2": 0.0,
+          "Float32_3": 1.0,
+          "Int32_0": 0,
+          "Int32_1": 0,
+          "Int32_2": 0,
+          "Int32_3": 0,
+          "Uint32_0": 0,
+          "Uint32_1": 0,
+          "Uint32_2": 0,
+          "Uint32_3": 0
+        },
+        "DepthStencil": {
+          "depth": 1.0,
+          "stencil": 0
+        }
+      }
+    }
+  ],
+  "SampleCount": 1,
+  "UseDefaultRenderResolution": true,
+  "UseGlobalBindlessSet": true,
+  "UseVkMultiview": false,
+  "RenderAsCubemap": false,
+  "UseFrameBufferResolution": false
+}

@@ -7,75 +7,35 @@
 #include "Constants.glsl"
 #include "MeshPropertiesBuffer.glsl"
 #include "MaterialPropertiesBuffer.glsl" 
-layout(std430, binding = 0) buffer SceneDataBuffer
+#include "SceneDataBuffer.glsl"
+#include "MemoryPoolBindings.glsl"
+
+layout(push_constant) uniform SceneDataPushConstant
 {
-   uint HDRMapInputIndex;
-    uint EnvironmentMapIndex;
-    uint BRDFMapId;
-    uint CubeMapId;
-    uint IrradianceMapId;
-    uint PrefilterMapId;
-	uint DirectionalLightShadowMapId;
-	uint DirectionalLightShadowTintMapId;
-	uint PointLightShadowMapId;
-	uint PointLightShadowTintMapId;
-    uint _pad0;
-    uint _pad1;
+    int      MeshBufferIndex;
+    float    LevelHeightScale;
+    uint64_t SceneDataBufferPtr; 
+    uint64_t MeshPropertiesBufferPtr; 
+    uint64_t MaterialPropertiesBufferPtr; 
+    uint64_t DirectionalLightPropertiesBufferPtr; 
+    uint64_t PointLightPropertiesBufferPtr; 
+} sceneDataPushConstant;
 
-    mat4 OrthoProjection;
-    mat4 OrthoView;
-    mat4 InverseOrthoProjection;
-    mat4 InverseOrthoView;
-    mat4 InversePerspectiveProjection;
-    mat4 InversePerspectiveView;
+SceneDataBuffer sceneData = GetSceneDataBuffer(sceneDataPushConstant.SceneDataBufferPtr);
 
-    vec3  PerspectiveCameraPosition;
-    float Time;
-    vec3  PerspectiveViewDirection;
-    uint  FrameIndex;
-    vec2  InvertResolution;
-    vec2  _padEnd;
-} sceneDataBuffer;
+layout (location = 0)  in vec3   VS_SpritePosition;
+layout (location = 1)  in float  VS_SpriteRadius;
+layout (location = 2)  in float  VS_SpriteDensity;
+layout (location = 3)  in vec2   VS_SpriteVelocity;
+layout (location = 4)  in vec4   VS_SpriteColor;
+layout (location = 5)  in mat4   VS_SpriteTransform;
 
-layout(binding = 1) buffer BindlessBuffer
-{
-    uint64_t MeshOffset;
-    uint MeshCount;
-    uint MeshSize;
-    uint64_t MaterialOffset;
-    uint MaterialCount;
-    uint MaterialSize;
-    uint64_t DirectionalLightOffset;
-    uint DirectionalLightCount;
-    uint DirectionalLightSize;
-    uint64_t PointLightOffset;
-    uint PointLightCount;
-    uint PointLightSize;
-    uint64_t Texture2DOffset;
-    uint Texture2DCount;
-    uint Texture2DSize;
-    uint64_t Texture3DOffset;
-    uint Texture3DCount;
-    uint Texture3DSize;
-    uint64_t TextureCubeMapOffset;
-    uint TextureCubeMapCount;
-    uint TextureCubeMapSize;
-    uint64_t SpriteInstanceOffset;
-    uint SpriteInstanceCount;
-    uint SpriteInstanceSize;
-    uint Data[];
-} bindlessBuffer;
-
-layout(binding = 2) uniform samplerCube CubeMap[];
-layout(binding = 3) uniform sampler2D TextureMap[];
-layout(binding = 4) uniform sampler3D Texture3DMap[];
-
-layout (location = 0)  in vec2  VS_SpriteSize;
-layout (location = 1)  in vec3  VS_SpriteColor;
-layout (location = 2)  in mat4  VS_InstanceTransform;
-
-layout(location = 0) out vec3 WorldPos;
-layout(location = 1) out vec3 PS_SpriteColor;
+layout (location = 0)  out vec3  WorldPos;
+layout (location = 1)  out float PS_SpriteRadius;
+layout (location = 2)  out float PS_SpriteDensity;
+layout (location = 3)  out vec2  PS_SpriteVelocity;
+layout (location = 4)  out vec4  PS_SpriteColor;
+layout (location = 5)  out mat4  PS_SpriteTransform;
 
 struct Vertex2D
 {
@@ -87,15 +47,19 @@ void main()
     Vertex2D vertex = Vertex2D(vec2(0.0f));
     switch(gl_VertexIndex) 
 	{
-        case 0: vertex = Vertex2D(vec2(0.0f           , VS_SpriteSize.y)); break; 
-        case 1: vertex = Vertex2D(vec2(VS_SpriteSize.x, VS_SpriteSize.y)); break;
-        case 2: vertex = Vertex2D(vec2(VS_SpriteSize.x, 0.0f           )); break;
-        case 3: vertex = Vertex2D(vec2(0.0f           , 0.0f           )); break;
+        case 0: vertex = Vertex2D(vec2(0.0f               , VS_SpritePosition.y)); break; 
+        case 1: vertex = Vertex2D(vec2(VS_SpritePosition.x, VS_SpritePosition.y)); break;
+        case 2: vertex = Vertex2D(vec2(VS_SpritePosition.x, 0.0f           )); break;
+        case 3: vertex = Vertex2D(vec2(0.0f               , 0.0f           )); break;
     }
 
-    vec4 worldPos = VS_InstanceTransform * vec4(vertex.Position.xy, 0.0f, 1.0);
+    vec4 worldPos = VS_SpriteTransform * vec4(vertex.Position.xy, 0.0f, 1.0);
     WorldPos = worldPos.xyz;
+    PS_SpriteRadius = VS_SpriteRadius;
+    PS_SpriteDensity = VS_SpriteDensity;
+    PS_SpriteVelocity = VS_SpriteVelocity;
     PS_SpriteColor = VS_SpriteColor;
+    PS_SpriteTransform = VS_SpriteTransform;
 
     gl_Position = worldPos;
     gl_PointSize = 16.0f;
