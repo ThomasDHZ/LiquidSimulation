@@ -82,7 +82,7 @@
   },
   "PipelineInputAssemblyStateCreateInfo": {
     "sType": 20,
-    "topology": 3,
+    "topology": 0,
     "primitiveRestartEnable": 0
   }
 }

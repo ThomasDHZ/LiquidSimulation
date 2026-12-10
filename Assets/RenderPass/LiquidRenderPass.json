@@ -85,8 +85,8 @@
       {
         "RenderPassDrawFlags": 128,
         "PipelinePackageId": "8789072f-ee0d-4592-a760-1dd2dff83afe",
-        "MeshType": 5,
-        "ShaderPushConstant": null,
+        "MeshType": 1,
+        "ShaderPushConstant": "sceneDataPushConstant",
         "PushConstantUpdates": [],
         "InputAttachmentList": [],
         "InputTextureList": [],

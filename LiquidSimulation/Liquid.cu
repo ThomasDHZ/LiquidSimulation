@@ -27,7 +27,7 @@ mat4 MatrixTRS(const vec3& pos, const vec3& rot, const vec3& scale)
 	return m;
 }
 
-__global__ void Cuda_CreateFluidData(FluidParticle* fluidCellList, uint width, uint height)
+__global__ void Cuda_CreateFluidData(PointVertex* fluidCellList, uint width, uint height)
 {
 	const uint x = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -36,20 +36,16 @@ __global__ void Cuda_CreateFluidData(FluidParticle* fluidCellList, uint width, u
 		y < height)
 	{
 		uint idx = y * width + x;
-		fluidCellList[idx] = FluidParticle
+		fluidCellList[idx] = PointVertex
 		{
-			.ParticleRadius = 30.0f,
-			.ParticlePosition = vec3((float)x, (float)y, 0.0f),
-			.ParticleRotation = vec3(0.0f),
-			.ParticleScale = vec3(1.0f),
-			.ParticleColor = vec4(0.0f, 0.0f, 1.0f, 1.0f),
-			.Velocity = vec2(0.0f),
-			.Density = 32.0f,
+			.Position = vec3(0.0f, 0.0f, 0.0f),
+			.Radius = 32.0f,
+			.Color = vec4(1.0f, 0.0f, 0.0f, 1.0f)
 		};
 	}
 }
 
-__global__ void Cuda_UpdateFluidData(const FluidParticle* fluidParticleList, FluidParticleInstance* fluidParticleInstanceList, uint width, uint height)
+__global__ void Cuda_UpdateFluidData(const PointVertex* fluidParticleList, PointVertex* fluidParticleInstanceList, uint width, uint height)
 {
 	const uint x = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -58,26 +54,21 @@ __global__ void Cuda_UpdateFluidData(const FluidParticle* fluidParticleList, Flu
 		y < height)
 	{
 		uint idx = y * width + x;
-		const vec3 position = fluidParticleList[idx].ParticlePosition;
-		const vec3 rotation = fluidParticleList[idx].ParticleRotation;
-		const vec3 scale	= fluidParticleList[idx].ParticleScale;
 
-		fluidParticleInstanceList[idx] = FluidParticleInstance
+		fluidParticleInstanceList[idx] = PointVertex
 		{
-			.ParticleRadius = fluidParticleList[idx].ParticleRadius,
-			.Density = fluidParticleList[idx].Density,
-			.Velocity = fluidParticleList[idx].Velocity,
-			.ParticleColor = fluidParticleList[idx].ParticleColor,
-			.InstanceTransform = MatrixTRS(position, rotation, scale)
+			.Position = vec3(x * 100, y * 100, 0.0f),
+			.Radius = 320.0f,
+			.Color = vec4(1.0f, 0.0f, 0.0f, 1.0f)
 		};
 	}
 }
 
-FluidParticle* CreateFluidData(uint32 instanceCount)
+PointVertex* CreateFluidData(uint32 instanceCount)
 {
 	dim3 blockSize(16, 16, 1);
 	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	FluidParticle* fluidParticleGpuList = cudaSystem.AddCudaPtrBuffer<FluidParticle>(instanceCount, __FILE__, __LINE__, __func__);
+	PointVertex* fluidParticleGpuList = cudaSystem.AddCudaPtrBuffer<PointVertex>(instanceCount, __FILE__, __LINE__, __func__);
 	Cuda_CreateFluidData << <gridSize, blockSize >> > (fluidParticleGpuList, 64, 64);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
@@ -85,11 +76,11 @@ FluidParticle* CreateFluidData(uint32 instanceCount)
 	return fluidParticleGpuList;
 }
 
-void UpdateFluidInstanceData( FluidParticle* fluidParticaGpulListPtr, FluidParticleInstance* fluidParticleInstanceListPtr)
+void UpdateFluidInstanceData(PointVertex* fluidParticaGpulListPtr, PointVertex* fluidParticleInstanceListPtr)
 {
 	uint32 size = 64 * 64;
-	Vector<FluidParticle> instanceData = cudaSystem.GetCudaData<FluidParticle>(fluidParticaGpulListPtr, size);
-	Vector<FluidParticleInstance> instanceData2 = cudaSystem.GetCudaData<FluidParticleInstance>(fluidParticleInstanceListPtr, size);
+	Vector<PointVertex> instanceData = cudaSystem.GetCudaData<PointVertex>(fluidParticaGpulListPtr, size);
+	Vector<PointVertex> instanceData2 = cudaSystem.GetCudaData<PointVertex>(fluidParticleInstanceListPtr, size);
 
 	dim3 blockSize(16, 16, 1);
 	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);

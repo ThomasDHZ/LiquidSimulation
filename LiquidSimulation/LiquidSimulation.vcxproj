@@ -43,14 +43,14 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <LinkIncremental>true</LinkIncremental>
     <IncludePath>C:\Users\DHZ\Documents\GitHub\LiquidSimulation\x64\Debug;$(SolutionDir)..\VulkanEngineCore\x64\Debug;$(SolutionDir)..\VulkanGameEngine\External\ktx\include;$(SolutionDir)..\VulkanEngineCore\External\glfw\include\GLFW;$(SolutionDir)..\VulkanEngineCore\VulkanEngineCore;$(SolutionDir)..\VulkanEngineCore\External\imgui;$(SolutionDir)..\VulkanEngineCore\External\imgui\backends;$(SolutionDir)..\VulkanEngineCore\External\glfw\include;$(SolutionDir)..\VulkanEngineCore\External\VulkanMemoryAllocator\include;$(SolutionDir)..\VulkanEngineCore\External\SPIRV-Reflect;$(SolutionDir)..\VulkanEngineCore\External\json\include;$(SolutionDir)..\VulkanGameEngine\VulkanEngineDLL;$(SolutionDir)External;$(SolutionDir)External\lua\src;$(SolutionDir)External\sol2\include;$(SolutionDir)External\xxHash;$(SolutionDir)External\entt\src;$(SolutionDir)External\stb;$(SolutionDir)External\glm;$(SolutionDir)External\LodePNG;$(SolutionDir)packages\freetype.2.8.0.1\build\native\include;C:\Program Files\dotnet\packs\Microsoft.NETCore.App.Host.win-x64\8.0.26\runtimes\win-x64\native;C:\VulkanSDK\1.4.328.1\Include;$(IncludePath)</IncludePath>
-    <LibraryPath>$(SolutionDir)..\VulkanGameEngine\x64\Debug;$(SolutionDir)..\VulkanEngineCore\x64\Debug;$(SolutionDir)x64\Debug;$(SolutionDir)packages\freetype.2.8.0.1\build\native\lib\x64\v141\static\Release;C:\Program Files\dotnet\packs\Microsoft.NETCore.App.Host.win-x64\8.0.26\runtimes\win-x64\native;$(SolutionDir)External\lua\src;$(SolutionDir)External\ktx\Release;$(SolutionDir)..\VulkanEngineCore\External\glfw\src\Release;C:\VulkanSDK\1.4.328.1\Lib;$(LibraryPath)</LibraryPath>
+    <LibraryPath>$(SolutionDir)x64\Debug;$(SolutionDir)packages\freetype.2.8.0.1\build\native\lib\x64\v141\static\Release;C:\Program Files\dotnet\packs\Microsoft.NETCore.App.Host.win-x64\8.0.26\runtimes\win-x64\native;$(SolutionDir)External\lua\src;$(SolutionDir)External\ktx\Release;$(SolutionDir)..\VulkanEngineCore\External\glfw\src\Release;C:\VulkanSDK\1.4.328.1\Lib;$(LibraryPath)</LibraryPath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <Optimization>Disabled</Optimization>
       <PreprocessorDefinitions>WIN32;WIN64;_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;PLATFORM_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <LanguageStandard>stdcpp20</LanguageStandard>
+      <LanguageStandard>stdcpp23</LanguageStandard>
     </ClCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -90,6 +90,7 @@
     <ClCompile Include="FluidSimulation.cpp" />
     <ClCompile Include="FrameTimer.cpp" />
     <ClCompile Include="Main.cpp" />
+    <ClCompile Include="RegisterPushConstantCommands.cpp" />
     <ClCompile Include="SystemClock.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -99,6 +100,7 @@
     <ClInclude Include="FluidSimulation.h" />
     <ClInclude Include="FrameTimer.h" />
     <ClInclude Include="Liquid.cuh" />
+    <ClInclude Include="RegisterPushConstantCommands.h" />
     <ClInclude Include="SystemClock.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

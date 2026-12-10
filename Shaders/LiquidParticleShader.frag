@@ -23,12 +23,9 @@ layout(push_constant) uniform SceneDataPushConstant
 
 SceneDataBuffer sceneData = GetSceneDataBuffer(sceneDataPushConstant.SceneDataBufferPtr);
 
-layout (location = 0) in vec3  WorldPos;
-layout (location = 1) in float PS_SpriteRadius;
-layout (location = 2) in float PS_SpriteDensity;
-layout (location = 3) in vec2  PS_SpriteVelocity;
-layout (location = 4) in vec4  PS_SpriteColor;
-layout (location = 5) in mat4  PS_SpriteTransform;
+layout (location = 0)  in vec3  WorldPos;
+layout (location = 1)  in float PS_Radius;
+layout (location = 2)  in vec4  PS_Color;
 
 layout(location = 0) out vec4 outColor;
 
@@ -36,5 +33,5 @@ void main()
 {
     vec2 center = gl_PointCoord - 0.5;
     if (dot(center, center) > 0.25) discard;
-    outColor = vec4(PS_SpriteColor);
+    outColor = vec4(1.0f, 0.0f, 0.0f, 1.0f);
 }

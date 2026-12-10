@@ -19,6 +19,7 @@
     <ClCompile Include="CudaError.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="RegisterPushConstantCommands.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">
@@ -67,5 +68,6 @@
     <ClInclude Include="CudaError.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="RegisterPushConstantCommands.h" />
   </ItemGroup>
 </Project>
