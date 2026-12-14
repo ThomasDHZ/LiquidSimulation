@@ -1,6 +1,5 @@
 ﻿#include "CudaSystem.h"
 #include "Liquid.cuh"
-#define GLM_FORCE_CUDA
 
 mat4 MatrixTRS(const vec3& pos, const vec3& rot, const vec3& scale)
 {
@@ -27,7 +26,7 @@ mat4 MatrixTRS(const vec3& pos, const vec3& rot, const vec3& scale)
 	return m;
 }
 
-__global__ void Cuda_CreateFluidData(PointVertex* fluidCellList, uint width, uint height)
+__global__ void Cuda_CreateFluidData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, uint width, uint height)
 {
 	const uint x = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -36,55 +35,69 @@ __global__ void Cuda_CreateFluidData(PointVertex* fluidCellList, uint width, uin
 		y < height)
 	{
 		uint idx = y * width + x;
-		fluidCellList[idx] = PointVertex
+		fluidParticleInstanceListPtr[idx] = PointVertex
 		{
-			.Position = vec3(0.0f, 0.0f, 0.0f),
-			.Radius = 32.0f,
-			.Color = vec4(1.0f, 0.0f, 0.0f, 1.0f)
+			.Position = vec3(x * 100, y * 100, 0.0f),
+			.Radius = 64.0f,
+			.Color = vec4(0.0f, 0.0f, 0.0f, 0.5f)
+		};
+
+		fluidVertexPropertiesInstanceListPtr[idx] = FluidVertexProperties
+		{
+			.Velocity = vec3(0.0f),
+			.Density = 0.0f,
+			.Force = vec3(0.0f),
+			.Pressure = 0.0f
 		};
 	}
 }
 
-__global__ void Cuda_UpdateFluidData(const PointVertex* fluidParticleList, PointVertex* fluidParticleInstanceList, uint width, uint height)
+__global__ void Cuda_UpdateFluidData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, uint width, uint height, float deltaTime)
 {
+	const float gravity = 0.981f;
 	const uint x = blockIdx.x * blockDim.x + threadIdx.x;
-	const uint y = blockIdx.y * blockDim.y + threadIdx.y;
-
-	if (x < width &&
+	const uint y = blockIdx.y * blockDim.y + threadIdx.y; if (x < width &&
 		y < height)
 	{
 		uint idx = y * width + x;
 
-		fluidParticleInstanceList[idx] = PointVertex
+		PointVertex fluidParticle = fluidParticleInstanceListPtr[idx];
+		FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[idx];
+
+		fluidParticleProperties.Velocity.y += gravity * deltaTime;
+		fluidParticle.Position.x += fluidParticleProperties.Velocity.x * deltaTime;
+		fluidParticle.Position.y += fluidParticleProperties.Velocity.y * deltaTime;
+		fluidParticle.Position.z += fluidParticleProperties.Velocity.z * deltaTime;
+		if (fluidParticle.Position.y < fluidParticle.Radius / 2) fluidParticle.Position.y = fluidParticle.Radius / 2;
+
+		fluidParticleInstanceListPtr[idx] = fluidParticle;
+		fluidVertexPropertiesInstanceListPtr[idx] = FluidVertexProperties
 		{
-			.Position = vec3(x * 100, y * 100, 0.0f),
-			.Radius = 320.0f,
-			.Color = vec4(1.0f, 0.0f, 0.0f, 1.0f)
+			.Velocity = vec3(0.981f),
+			.Density = 0.0f,
+			.Force = vec3(0.0f),
+			.Pressure = 0.0f
 		};
 	}
 }
 
-PointVertex* CreateFluidData(uint32 instanceCount)
+PointVertex* CreateFluidData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, uint32 instanceCount)
 {
 	dim3 blockSize(16, 16, 1);
 	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	PointVertex* fluidParticleGpuList = cudaSystem.AddCudaPtrBuffer<PointVertex>(instanceCount, __FILE__, __LINE__, __func__);
-	Cuda_CreateFluidData << <gridSize, blockSize >> > (fluidParticleGpuList, 64, 64);
+	Cuda_CreateFluidData << <gridSize, blockSize >> > (fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, 64, 64);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
 
-	return fluidParticleGpuList;
+	return fluidParticleInstanceListPtr;
 }
 
-void UpdateFluidInstanceData(PointVertex* fluidParticaGpulListPtr, PointVertex* fluidParticleInstanceListPtr)
+void UpdateFluidInstanceData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, float deltaTime)
 {
 	uint32 size = 64 * 64;
-	Vector<PointVertex> instanceData = cudaSystem.GetCudaData<PointVertex>(fluidParticaGpulListPtr, size);
-	Vector<PointVertex> instanceData2 = cudaSystem.GetCudaData<PointVertex>(fluidParticleInstanceListPtr, size);
-
 	dim3 blockSize(16, 16, 1);
 	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	Cuda_UpdateFluidData << <gridSize, blockSize >> > (fluidParticaGpulListPtr, fluidParticleInstanceListPtr, 64, 64);
+	Cuda_UpdateFluidData << <gridSize, blockSize >> > (fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, 64, 64, deltaTime);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
 }

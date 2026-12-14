@@ -91,6 +91,7 @@
     <ClCompile Include="FrameTimer.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="RegisterPushConstantCommands.cpp" />
+    <ClCompile Include="RegisterVertexLayout.cpp" />
     <ClCompile Include="SystemClock.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -101,7 +102,9 @@
     <ClInclude Include="FrameTimer.h" />
     <ClInclude Include="Liquid.cuh" />
     <ClInclude Include="RegisterPushConstantCommands.h" />
+    <ClInclude Include="RegisterVertexLayout.h" />
     <ClInclude Include="SystemClock.h" />
+    <ClInclude Include="VertexExtProperties.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

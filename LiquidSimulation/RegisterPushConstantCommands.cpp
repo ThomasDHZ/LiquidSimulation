@@ -12,6 +12,7 @@ void RegisterPushConstantCommands()
             shaderSystem.UpdatePushConstantValue<uint>(pushConstant, "MeshBufferIndex", context.MeshId);
             shaderSystem.UpdatePushConstantValue<float>(pushConstant, "LevelHeightScale", context.LevelHeightScale);
             shaderSystem.UpdatePushConstantValue<VkDeviceAddress>(pushConstant, "SceneDataBufferPtr", context.SceneDataBufferPtr);
+            shaderSystem.UpdatePushConstantValue<VkDeviceAddress>(pushConstant, "VertexExtPropertiesBufferPtr", context.VertexExtPropertiesBufferPtr);
             shaderSystem.UpdatePushConstantValue<VkDeviceAddress>(pushConstant, "MeshPropertiesBufferPtr", context.MeshPropertiesBufferPtr);
             shaderSystem.UpdatePushConstantValue<VkDeviceAddress>(pushConstant, "MaterialPropertiesBufferPtr", context.MaterialPropertiesBufferPtr);
             shaderSystem.UpdatePushConstantValue<VkDeviceAddress>(pushConstant, "DirectionalLightPropertiesBufferPtr", context.DirectionalLightPropertiesBufferPtr);

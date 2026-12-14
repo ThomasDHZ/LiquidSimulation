@@ -18,6 +18,7 @@ layout(push_constant) uniform SceneDataPushConstant
     int      MeshBufferIndex;
     float    LevelHeightScale;
     uint64_t SceneDataBufferPtr; 
+    uint64_t VertexExtPropertiesBufferPtr;
     uint64_t MeshPropertiesBufferPtr; 
     uint64_t MaterialPropertiesBufferPtr; 
     uint64_t DirectionalLightPropertiesBufferPtr; 
@@ -37,7 +38,7 @@ void main()
 {
     MeshProperitiesBuffer mesh = GetMeshProperitiesBuffer(sceneDataPushConstant.MeshPropertiesBufferPtr, sceneDataPushConstant.MeshBufferIndex);
 
-    vec4 world = mesh.MeshTransform * vec4(VS_Position.x, VS_Position.y, 0.5f, 1.0);
+    vec4 world = mesh.MeshTransform * vec4(VS_Position, 1.0);
     vec3 T = normalize((mesh.MeshTransform * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
     vec3 B = normalize((mesh.MeshTransform * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
     vec3 N = normalize(cross(T, B));
@@ -46,6 +47,8 @@ void main()
     PS_Radius   = VS_Radius;
     PS_Color    = VS_Color;
 
-    gl_PointSize = 64.0;
-gl_Position = vec4(0.0, 0.0, 0.5, 1.0);
+    gl_PointSize = VS_Radius;
+    gl_Position = sceneData.OrthoProjection *
+                  sceneData.OrthoView *
+                  world;
 }

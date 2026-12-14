@@ -20,6 +20,7 @@
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="RegisterPushConstantCommands.cpp" />
+    <ClCompile Include="RegisterVertexLayout.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">
@@ -68,6 +69,14 @@
     <ClInclude Include="CudaError.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="RegisterPushConstantCommands.h" />
+    <ClInclude Include="VertexExtProperties.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="RegisterPushConstantCommands.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="RegisterVertexLayout.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

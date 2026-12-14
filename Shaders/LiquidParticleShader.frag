@@ -14,7 +14,8 @@ layout(push_constant) uniform SceneDataPushConstant
 {
     int      MeshBufferIndex;
     float    LevelHeightScale;
-    uint64_t SceneDataBufferPtr; 
+    uint64_t SceneDataBufferPtr;
+    uint64_t VertexExtPropertiesBufferPtr;
     uint64_t MeshPropertiesBufferPtr; 
     uint64_t MaterialPropertiesBufferPtr; 
     uint64_t DirectionalLightPropertiesBufferPtr; 
@@ -33,5 +34,5 @@ void main()
 {
     vec2 center = gl_PointCoord - 0.5;
     if (dot(center, center) > 0.25) discard;
-    outColor = vec4(1.0f, 0.0f, 0.0f, 1.0f);
+    outColor = vec4(0.0f, 0.0f, 1.0f, 0.5f);
 }

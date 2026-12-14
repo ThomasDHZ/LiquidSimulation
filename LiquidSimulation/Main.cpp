@@ -12,6 +12,7 @@
 #include "FluidSimulation.h"
 #include "CudaSystem.h"
 #include <Camera.h>
+#include "RegisterVertexLayout.h"
 #include "Liquid.cuh"
 #include "RegisterPushConstantCommands.h"
 
@@ -22,6 +23,7 @@ void LoadScene(SharedPtr<Camera>& perspectiveCamera);
 void Update(SharedPtr<Camera>& perspectiveCamera, float deltaTime);
 void Draw(float deltaTime);
 void Destroy();
+void RegisterCommandsAndSettings();
 
 int main()
 {
@@ -37,12 +39,12 @@ int main()
     {
         vulkan.VulkanSetUp(configSystem.WindowResolution, configSystem.RenderResolution);
         bufferSystem.SetUpVmaAllocation();
-        RegisterPushConstantCommands();
         if (renderSystem.UsingImGui)  imGuiSystem.StartUp();
         memoryPoolSystem.StartUp();
         meshSystem.StartUp();
+        RegisterCommandsAndSettings();
         shaderSystem.CompileShaders(configSystem.ShaderSourceDirectory.c_str(), configSystem.CompiledShaderOutputDirectory.c_str());
-        levelSystem.PresentingAttachmentTextureId = VkGuid("de6ca646-874f-4986-9daf-912dbc3aa7d0");
+        levelSystem.PresentingAttachmentTextureId = VkGuid("6d2051be-cc66-40e2-885d-b77bb4d87bf0");
         LoadScene(PerspectiveCamera);
         while (!vulkanWindow.ShouldClose())
         {
@@ -66,6 +68,15 @@ int main()
         return -1;
     }
     return 0;
+}
+
+void RegisterCommandsAndSettings()
+{
+    RegisterVertexLayouts();
+    //RegisterMeshProperties();
+    //RegisterCustomDrawCommands();
+    //RegisterGameObjectComponents();
+    RegisterPushConstantCommands();
 }
 
 void UpdateImGui()
