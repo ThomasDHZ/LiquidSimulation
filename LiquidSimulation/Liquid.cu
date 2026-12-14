@@ -54,7 +54,8 @@ __global__ void Cuda_CreateFluidData(PointVertex* fluidParticleInstanceListPtr, 
 
 __global__ void Cuda_UpdateFluidData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, uint width, uint height, float deltaTime)
 {
-	const float gravity = 0.981f;
+	const float metersToPixels = 100.0f;
+	const float gravity = 9.81f * metersToPixels;
 	const uint x = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint y = blockIdx.y * blockDim.y + threadIdx.y; if (x < width &&
 		y < height)
@@ -64,20 +65,20 @@ __global__ void Cuda_UpdateFluidData(PointVertex* fluidParticleInstanceListPtr, 
 		PointVertex fluidParticle = fluidParticleInstanceListPtr[idx];
 		FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[idx];
 
-		fluidParticleProperties.Velocity.y += gravity * deltaTime;
+		fluidParticleProperties.Velocity.y -= gravity * deltaTime;
 		fluidParticle.Position.x += fluidParticleProperties.Velocity.x * deltaTime;
 		fluidParticle.Position.y += fluidParticleProperties.Velocity.y * deltaTime;
 		fluidParticle.Position.z += fluidParticleProperties.Velocity.z * deltaTime;
-		if (fluidParticle.Position.y < fluidParticle.Radius / 2) fluidParticle.Position.y = fluidParticle.Radius / 2;
+
+		float ground = fluidParticle.Radius * 0.5f;
+		if (fluidParticle.Position.y < ground)
+		{
+			fluidParticle.Position.y = ground;
+			fluidParticleProperties.Velocity.y = 0.0f;
+		}
 
 		fluidParticleInstanceListPtr[idx] = fluidParticle;
-		fluidVertexPropertiesInstanceListPtr[idx] = FluidVertexProperties
-		{
-			.Velocity = vec3(0.981f),
-			.Density = 0.0f,
-			.Force = vec3(0.0f),
-			.Pressure = 0.0f
-		};
+		fluidVertexPropertiesInstanceListPtr[idx] = fluidParticleProperties;
 	}
 }
 
