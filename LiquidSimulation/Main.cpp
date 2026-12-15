@@ -83,6 +83,13 @@ void UpdateImGui()
 {
     imGuiSystem.StartFrame();
     imGuiSystem.FpsDisplay();
+    imGuiSystem.SliderFloat("CollisionDampening ", &fluidSimulation.SceneProperties().CollisionDampening, 0.0f, 1.0f);
+    imGuiSystem.SliderFloat("ParticleRadius ", &fluidSimulation.SceneProperties().Radius, 0.0f, 100.0f);
+    imGuiSystem.SliderFloat("Gravity ", &fluidSimulation.SceneProperties().Gravity, 0.0f, 100.0f);
+    if (imGuiSystem.Button("RestartScene"))
+    {
+        fluidSimulation.RestartSimulation();
+    }
     imGuiSystem.EndFrame();
 }
 

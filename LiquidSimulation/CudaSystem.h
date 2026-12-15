@@ -78,6 +78,14 @@ public:
         return cpuListCopy;
     }
 
+    template <typename T>
+    void UpdateCudaData(T* cpuCopyPtr, void* cudaPtr, uint32 instanceCount)
+    {
+        cudaMemcpy(cudaPtr, cpuCopyPtr, instanceCount * sizeof(T), cudaMemcpyHostToDevice);
+        CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
+        CUDA_THROW_IF_FAIL(cudaGetLastError());
+    }
+
     template<typename T>
     void DeletePtr(T* ptr)
     {
