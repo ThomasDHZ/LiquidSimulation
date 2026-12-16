@@ -12,6 +12,7 @@ enum VertexLayoutEnum : uint32
     kVertexLayout_Line3DVertex,
     kVertexLayout_PointVertex,
     kVertexLayout_TextVertex,
+    kVertexLayout_LiquidVertex,
     kVertexLayout_Undefined
 };
 
@@ -19,6 +20,17 @@ enum VertexExtPropertiesEnum : uint32
 {
     kVertexExtProperties_None = 0,
     kVertexExtProperties_Liquid = 0,
+};
+
+struct alignas(16) LiquidVertex
+{
+    vec3  Position;
+    float Radius;
+    vec4  Color;
+    vec3  Velocity;
+    float Density;
+    vec3  Force;
+    float Pressure;
 };
 
 void RegisterVertexLayouts();

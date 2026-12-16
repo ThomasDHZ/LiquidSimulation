@@ -10,9 +10,13 @@ private:
 	uint32						  m_liquidMeshId = UINT32_MAX;
 	uint32						  m_instanceCount = UINT32_MAX;
 	FluidParticleSceneProperties  m_sceneProperties;
+
 	PointVertex*				  cuda_particleList = nullptr;
 	FluidVertexProperties*		  cuda_particlePropertiesList = nullptr;
 	FluidParticleSceneProperties* cuda_sceneProperties = nullptr;
+	VkDeviceAddress*			  cuda_densityCacheBuffer;
+	VkDeviceAddress*			  cuda_positionCacheBuffer;
+
 public:
 	FluidSimulation();
 	~FluidSimulation();

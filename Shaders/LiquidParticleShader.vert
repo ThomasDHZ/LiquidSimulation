@@ -38,8 +38,6 @@ layout (location = 0)  out vec3  WorldPos;
 layout (location = 1)  out float PS_Radius;
 layout (location = 2)  out vec4  PS_Color;
 
-layout(constant_id = 0)  const uint VertexExtBindingStart0 = 3;
-
 void main() 
 {
     MeshProperitiesBuffer mesh = GetMeshProperitiesBuffer(sceneDataPushConstant.MeshPropertiesBufferPtr, sceneDataPushConstant.MeshBufferIndex);
