@@ -2,7 +2,10 @@
 #include "FluidSimulation.h"
 #include <glm/common.hpp>
 #include <numbers>
+#include <corecrt_math_defines.h>
 #include "Liquid.cuh"
+#include <random>
+#include <cmath>
 
 mat4 MatrixTRS(const vec3& pos, const vec3& rot, const vec3& scale)
 {
@@ -27,6 +30,18 @@ mat4 MatrixTRS(const vec3& pos, const vec3& rot, const vec3& scale)
 	m[3] = vec4(pos, 1.0f);
 
 	return m;
+}
+
+__global__ void Cuda_Random(curandState* states, uint64 seed) 
+{
+	int idx = blockIdx.x * blockDim.x + threadIdx.x;
+	curand_init(seed, idx, 0, &states[idx]);
+}
+
+__device__ vec2 Cuda_RandomDirection(curandState* state) 
+{
+	float phi = curand_uniform(state) * 2.0f * 3.14159265f;
+	return vec2(sinf(phi), cosf(phi));
 }
 
 float Cuda_DensityToPressure(FluidParticleSceneProperties* sceneProperties, float density)
@@ -56,7 +71,7 @@ float Cuda_FluidSmoothingDerivative(float radius, float distance)
 	return (a - b) / (2.0f * eps);
 }
 
-__global__ void Cuda_CalculateVelocity(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
+__global__ void Cuda_CalculateVelocity(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
 {
 	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
@@ -66,29 +81,63 @@ __global__ void Cuda_CalculateVelocity(PointVertex* fluidParticleInstanceListPtr
 	const float gravity = sceneProperties->Gravity * metersToPixels;
 
 	uint idx = ty * width + tx;
-	FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[idx];
-	fluidParticleProperties.Velocity.y -= gravity * deltaTime;
-	fluidVertexPropertiesInstanceListPtr[idx] = fluidParticleProperties;
+	LiquidVertex fluidParticleProperties = liquidVertexList[idx];
+	fluidParticleProperties.Velocity.z -= gravity * deltaTime;
+	liquidVertexList[idx] = fluidParticleProperties;
 }
 
-__global__ void  Cuda_CalculatePosition(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
+__global__ void  Cuda_CalculatePosition(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
 {
 	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
 	if (tx >= width || ty >= height) return;
 
 	uint idx = ty * width + tx;
-	PointVertex fluidParticle = fluidParticleInstanceListPtr[idx];
-	FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[idx];
-	fluidParticle.Position.x += fluidParticleProperties.Velocity.x * deltaTime;
-	fluidParticle.Position.y += fluidParticleProperties.Velocity.y * deltaTime;
-	fluidParticle.Position.z += fluidParticleProperties.Velocity.z * deltaTime;
-
-	fluidParticleInstanceListPtr[idx] = fluidParticle;
-	fluidVertexPropertiesInstanceListPtr[idx] = fluidParticleProperties;
+	LiquidVertex fluidParticle = liquidVertexList[idx];
+	fluidParticle.Position.x += fluidParticle.Velocity.x * deltaTime;
+	fluidParticle.Position.y += fluidParticle.Velocity.y * deltaTime;
+	fluidParticle.Position.z += fluidParticle.Velocity.z * deltaTime;
+	liquidVertexList[idx] = fluidParticle;
 }
 
-__global__ void Cuda_CalculatePressureForce(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
+__global__ void Cuda_CalculatePressureForce(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* scene, curandState* state, uint width, uint height, float deltaTime)
+{
+	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
+	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
+	if (tx >= width || ty >= height) return;
+
+	uint index = ty * width + tx;
+	LiquidVertex self = liquidVertexList[index];
+	const float mass = 1.0f;
+	const uint count = width * height;
+
+	vec2 pressureForce = vec2(0.0f);
+	vec2 samplePoint = vec2(self.Position);
+	for (uint x = 0; x < count; ++x)
+	{
+		if (x == index) continue;
+
+		vec2 otherPos = vec2(liquidVertexList[x].Position);
+		vec2 offset = otherPos - samplePoint;
+		float dist = glm::length(offset);
+		if (dist < 0.0001f) continue;
+
+		vec2 dir = dist == 0 ? Cuda_RandomDirection(state) : offset / dist;
+		float slope = Cuda_FluidSmoothingDerivative(scene->SmoothingRadius, dist);
+		float density = liquidVertexList[x].Density;
+		if (density <= 0.0f) continue;
+
+		float pressure = Cuda_DensityToPressure(scene, density);
+		pressureForce += -dir * pressure * slope * mass / density;
+	}
+
+	vec2 pressureAccelertation = pressureForce / self.Density;
+	self.Velocity.x += pressureAccelertation.x * deltaTime;
+	self.Velocity.y += pressureAccelertation.y * deltaTime;
+	liquidVertexList[index] = self;
+}
+
+__global__ void Cuda_CalculateDensity2d(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height)
 {
 	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
@@ -96,77 +145,32 @@ __global__ void Cuda_CalculatePressureForce(PointVertex* fluidParticleInstanceLi
 
 	const float mass = 1.0f;
 	uint index = ty * width + tx;
-	const uint count = width * height;
-	PointVertex fluidParticle = fluidParticleInstanceListPtr[index];
-	FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[index];
+	LiquidVertex fluidParticle = liquidVertexList[index];
 
-	float pressureForce = 0.0f;
+	const uint count = width * height;
+	fluidParticle.Density = 0.0f;
 	vec2 samplePoint = vec2(fluidParticle.Position.x, fluidParticle.Position.y);
 	for (uint x = 0; x < count; ++x)
 	{
-		vec2 otherPos = vec2(fluidParticleInstanceListPtr[x].Position);
-		float distance = glm::length(otherPos - samplePoint);
-		vec2 direction = (otherPos - samplePoint) / distance;
-
-		float slope = Cuda_FluidSmoothingDerivative(sceneProperties->SmoothingRadius, distance);
-		float density = fluidParticleProperties.Density;
-		pressureForce += -Cuda_DensityToPressure(sceneProperties, density) * slope * mass / density;
-	}
-
-	FluidVertexProperties fluidParticlePropertiesGroup = FluidVertexProperties();
-	for (uint x = 0; x < count; ++x)
-	{
-		fluidParticlePropertiesGroup = fluidVertexPropertiesInstanceListPtr[x];
-		float pressureAcceleration = pressureForce / fluidParticlePropertiesGroup.Density;
-
-		float velocity = pressureAcceleration * deltaTime;
-		fluidParticlePropertiesGroup.Velocity.x = velocity;
-		fluidParticlePropertiesGroup.Velocity.y = velocity;
-		fluidParticlePropertiesGroup.Velocity.z = velocity;
-	}
-	fluidVertexPropertiesInstanceListPtr[index] = fluidParticlePropertiesGroup;
-}
-
-__global__ void Cuda_CalculateDensity2d(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, FluidParticleSceneProperties* sceneProperties, uint width, uint height)
-{
-	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
-	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
-	if (tx >= width || ty >= height) return;
-
-	const float mass = 1.0f;
-	uint index = ty * width + tx;
-	PointVertex fluidParticle = fluidParticleInstanceListPtr[index];
-	FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[index];
-
-	const uint count = width * height;
-	fluidParticleProperties.Density = 0.0f;
-	vec2 samplePoint = vec2(fluidParticle.Position.x, fluidParticle.Position.y);
-	for (uint x = 0; x < count; ++x)
-	{
-		float distance = glm::length(vec2(fluidParticleInstanceListPtr[x].Position.x, fluidParticleInstanceListPtr[x].Position.y) - samplePoint);
+		float distance = glm::length(vec2(liquidVertexList[x].Position.x, liquidVertexList[x].Position.y) - samplePoint);
 		float influence = Cuda_FluidSmoothing(sceneProperties->SmoothingRadius, distance);
-		fluidParticleProperties.Density += mass * influence;
+		fluidParticle.Density += mass * influence;
 	}
-	fluidParticleInstanceListPtr[index] = fluidParticle;
-	fluidVertexPropertiesInstanceListPtr[index] = fluidParticleProperties;
+	liquidVertexList[index] = fluidParticle;
 }
 
-__global__ void Cuda_CreateFluidData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, uint width, uint height)
+__global__ void Cuda_CreateFluidData(LiquidVertex* liquidVertexList, uint width, uint height)
 {
 	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
 	if (tx >= width || ty >= height) return;
 
 	uint idx = ty * width + tx;
-	fluidParticleInstanceListPtr[idx] = PointVertex
+	liquidVertexList[idx] = LiquidVertex
 	{
 		.Position = vec3(tx * 100, ty * 100, 0.0f),
 		.Radius = 64.0f,
-		.Color = vec4(0.0f, 0.0f, 0.0f, 0.5f)
-	};
-
-	fluidVertexPropertiesInstanceListPtr[idx] = FluidVertexProperties
-	{
+		.Color = vec4(0.0f, 0.0f, 0.0f, 0.5f),
 		.Velocity = vec3(0.0f),
 		.Density = 0.0f,
 		.Force = vec3(0.0f),
@@ -174,77 +178,68 @@ __global__ void Cuda_CreateFluidData(PointVertex* fluidParticleInstanceListPtr, 
 	};
 }
 
-__global__ void Cuda_CalculateCollision(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
+__global__ void Cuda_CalculateCollision(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
 {
-	const float metersToPixels = 100.0f;
-	const float collisionDampening = sceneProperties->CollisionDampening;
-	const float gravity = sceneProperties->Gravity * metersToPixels;
 	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
 	if (tx >= width || ty >= height) return;
 
 	uint idx = ty * width + tx;
-	PointVertex fluidParticle = fluidParticleInstanceListPtr[idx];
-	FluidVertexProperties fluidParticleProperties = fluidVertexPropertiesInstanceListPtr[idx];
-
-	fluidParticle.Radius = sceneProperties->Radius;
-
-	const float halfBounds = fluidParticle.Radius * 0.5f;
-	fluidParticleProperties.Velocity.y -= gravity * deltaTime;
-	fluidParticle.Position.x += fluidParticleProperties.Velocity.x * deltaTime;
-	fluidParticle.Position.y += fluidParticleProperties.Velocity.y * deltaTime;
-	fluidParticle.Position.z += fluidParticleProperties.Velocity.z * deltaTime;
-
+	LiquidVertex fluidParticle = liquidVertexList[idx];
+	const float halfBounds = sceneProperties->Radius * 0.5f;
 	if (fluidParticle.Position.x < halfBounds)
 	{
 		fluidParticle.Position.x = halfBounds;
-		fluidParticleProperties.Velocity.x *= -collisionDampening;
+		fluidParticle.Velocity.x *= -sceneProperties->CollisionDampening;
 	}
 	if (fluidParticle.Position.x > 3840.0f - halfBounds)
 	{
 		fluidParticle.Position.x = 3840.0f - halfBounds;
-		fluidParticleProperties.Velocity.x *= -collisionDampening;
+		fluidParticle.Velocity.x *= -sceneProperties->CollisionDampening;
 	}
 	if (fluidParticle.Position.y < halfBounds)
 	{
 		fluidParticle.Position.y = halfBounds;
-		fluidParticleProperties.Velocity.y *= -collisionDampening;
+		fluidParticle.Velocity.y *= -sceneProperties->CollisionDampening;
 	}
 	if (fluidParticle.Position.y > 2160.0f - halfBounds)
 	{
 		fluidParticle.Position.y = 2160.0f - halfBounds;
-		fluidParticleProperties.Velocity.y *= -collisionDampening;
+		fluidParticle.Velocity.y *= -sceneProperties->CollisionDampening;
 	}
-	fluidParticleInstanceListPtr[idx] = fluidParticle;
-	fluidVertexPropertiesInstanceListPtr[idx] = fluidParticleProperties;
+	liquidVertexList[idx] = fluidParticle;
 }
 
-PointVertex* CreateFluidData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, uint32 instanceCount)
-{
-	dim3 blockSize(16, 16, 1);
-	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	Cuda_CreateFluidData << <gridSize, blockSize >> > (fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, 64, 64);
-	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
-	CUDA_THROW_IF_FAIL(cudaGetLastError());
-
-	return fluidParticleInstanceListPtr;
-}
-
-void UpdateFluidInstanceData(PointVertex* fluidParticleInstanceListPtr, FluidVertexProperties* fluidVertexPropertiesInstanceListPtr, FluidParticleSceneProperties* sceneProperties, float deltaTime)
+void CudaStartUp(curandState* states, float systemTime)
 {
 	uint32 size = 64 * 64;
 	dim3 blockSize(16, 16, 1);
 	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	//Cuda_CalculateVelocity<<<gridSize, blockSize>>>(fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, sceneProperties, 64, 64, deltaTime);
-	//CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
+	Cuda_Random << <gridSize, blockSize >> > (states, systemTime);
+	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
+	CUDA_THROW_IF_FAIL(cudaGetLastError());
+}
 
-	//Vector<PointVertex> vertex = cudaSystem.GetCudaData<PointVertex>(fluidParticleInstanceListPtr, 64 * 64);
-	//Vector<FluidVertexProperties> prop = cudaSystem.GetCudaData<FluidVertexProperties>(fluidVertexPropertiesInstanceListPtr, 64 * 64);
-	//
-	Cuda_CalculateDensity2d<<<gridSize, blockSize>>>(fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, sceneProperties, 64, 64);
-	Cuda_CalculatePressureForce<<<gridSize, blockSize>>> (fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, sceneProperties, 64, 64, deltaTime);
-	//Cuda_CalculatePosition<<<gridSize, blockSize>>>(fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, sceneProperties, 64, 64, deltaTime);
-	Cuda_CalculateCollision<<<gridSize, blockSize>>>(fluidParticleInstanceListPtr, fluidVertexPropertiesInstanceListPtr, sceneProperties, 64, 64, deltaTime);
+LiquidVertex* CreateFluidData(LiquidVertex* liquidVertexList, uint32 instanceCount)
+{
+	dim3 blockSize(16, 16, 1);
+	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
+	Cuda_CreateFluidData << <gridSize, blockSize >> > (liquidVertexList, 64, 64);
+	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
+	CUDA_THROW_IF_FAIL(cudaGetLastError());
+	return liquidVertexList;
+}
+
+void UpdateFluidInstanceData(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, curandState* states, float deltaTime, float systemTime)
+{
+	uint32 size = 64 * 64;
+	dim3 blockSize(16, 16, 1);
+	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
+	Cuda_CalculateDensity2d<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64);
+	Cuda_CalculatePressureForce<<<gridSize, blockSize>>> (liquidVertexList, sceneProperties, states, 64, 64, deltaTime);
+	Cuda_CalculateVelocity<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64, deltaTime);
+	Cuda_CalculatePosition<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64, deltaTime);
+	Cuda_CalculateCollision<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64, deltaTime);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
 }

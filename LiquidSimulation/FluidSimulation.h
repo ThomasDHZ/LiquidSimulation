@@ -1,8 +1,8 @@
 #pragma once
 #include "CudaSystem.h"
+#include <curand_kernel.h>
 #include "Liquid.cuh"
 #include <MemoryPool.h>
-#include "VertexExtProperties.h"
 
 class FluidSimulation
 {
@@ -11,23 +11,20 @@ private:
 	uint32						  m_instanceCount = UINT32_MAX;
 	FluidParticleSceneProperties  m_sceneProperties;
 
-	PointVertex*				  cuda_particleList = nullptr;
-	FluidVertexProperties*		  cuda_particlePropertiesList = nullptr;
+	LiquidVertex*				  cuda_particleList = nullptr;
 	FluidParticleSceneProperties* cuda_sceneProperties = nullptr;
-	VkDeviceAddress*			  cuda_densityCacheBuffer;
-	VkDeviceAddress*			  cuda_positionCacheBuffer;
+	curandState*				  cuda_states = nullptr;
 
 public:
 	FluidSimulation();
 	~FluidSimulation();
 
-	void StartUp(uint instanceCount);
-	void Update(float deltaTime);
+	void StartUp(uint instanceCount, float systemTime);
+	void Update(float deltaTime, float systemTime);
 	void RestartSimulation();
 	void Destroy();
 
-	Vector<PointVertex>			  GetFluidParticleData();
-	Vector<FluidVertexProperties> GetFluidParticlePropertiesData();
+	Vector<LiquidVertex>		   GetFluidParticleData();
 	FluidParticleSceneProperties&  SceneProperties() { return m_sceneProperties; }
 };
 

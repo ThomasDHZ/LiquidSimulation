@@ -11,7 +11,7 @@ FluidSimulation::~FluidSimulation()
 {
 }
 
-void FluidSimulation::StartUp(uint instanceCount)
+void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 {
 	m_instanceCount	  = instanceCount;
 	m_sceneProperties = FluidParticleSceneProperties
@@ -21,59 +21,51 @@ void FluidSimulation::StartUp(uint instanceCount)
 		.CollisionDampening = 0.3f
 	};
 
-	cuda_particleList			= cudaSystem.AddCudaPtrBuffer<PointVertex>(m_instanceCount, __FILE__, __LINE__, __func__);
-	cuda_particlePropertiesList = cudaSystem.AddCudaPtrBuffer<FluidVertexProperties>(m_instanceCount, __FILE__, __LINE__, __func__);
+	cuda_particleList	 = cudaSystem.AddCudaPtrBuffer<LiquidVertex>(m_instanceCount, __FILE__, __LINE__, __func__);
 	cuda_sceneProperties = cudaSystem.AddCudaPtrBuffer<FluidParticleSceneProperties>(&m_sceneProperties, 1, __FILE__, __LINE__, __func__);
-	
+	cuda_states			 = cudaSystem.AddCudaPtrBuffer<curandState>(m_instanceCount, __FILE__, __LINE__, __func__);
+
 	auto fluidParticle = GetFluidParticleData();
 	VertexLayout vertexLayout = VertexLayout
 	{
-		.VertexLayoutType = VertexLayoutEnum::kVertexLayout_PointVertex,
+		.VertexLayoutType = VertexLayoutEnum::kVertexLayout_LiquidVertex,
 		.VertexExtPropertiesType = VertexExtPropertiesEnum::kVertexExtProperties_Liquid,
 		.VertexCount = fluidParticle.size(),
-		.SizeOfVertex = sizeof(PointVertex),
-		.SizeOfVertexProperties = sizeof(FluidVertexProperties),
+		.SizeOfVertex = sizeof(LiquidVertex),
 		.VertexData = fluidParticle.data(),
 	};
 	m_liquidMeshId = meshSystem.CreateMesh("__liquidParticals__", MeshTypeEnum::kMesh_StaticMesh, vertexLayout, 0, DrawFlagBits::kDrawFlag_DrawMesh);
 
+	CudaStartUp(cuda_states, systemTime);
 	RestartSimulation();
 }
 
-void FluidSimulation::Update(float deltaTime)
+void FluidSimulation::Update(float deltaTime, float systemTime)
 {
 	cudaSystem.UpdateCudaData(&m_sceneProperties, cuda_sceneProperties, 1);
 	auto a = cudaSystem.GetCudaData<FluidParticleSceneProperties>(cuda_sceneProperties, 1);
 
 	size_t count = SIZE_MAX;
-	UpdateFluidInstanceData(cuda_particleList, cuda_particlePropertiesList, cuda_sceneProperties, deltaTime);
+	UpdateFluidInstanceData(cuda_particleList, cuda_sceneProperties, cuda_states, deltaTime, systemTime);
 
-	Vector<PointVertex> vertexices = GetFluidParticleData();
+	Vector<LiquidVertex> vertexices = GetFluidParticleData();
 	void* vertexData = meshSystem.GetVertexData(m_liquidMeshId, count);
-	std::memcpy(vertexData, vertexices.data(), vertexices.size() * sizeof(PointVertex));
-
-	Vector<FluidVertexProperties> vertexProperties = GetFluidParticlePropertiesData();
-	auto vertexPropertiesData = meshSystem.GetVertexPropertiesData(m_liquidMeshId, count);
-	std::memcpy(vertexPropertiesData, vertexProperties.data(), vertexProperties.size() * sizeof(FluidVertexProperties));
+	std::memcpy(vertexData, vertexices.data(), vertexices.size() * sizeof(LiquidVertex));
 }
 
 void FluidSimulation::RestartSimulation()
 {
-	cuda_particleList = CreateFluidData(cuda_particleList, cuda_particlePropertiesList, m_instanceCount);
+	cuda_particleList = CreateFluidData(cuda_particleList, m_instanceCount);
 }
 
 void FluidSimulation::Destroy()
 {
 	cudaSystem.DeletePtr(cuda_particleList);
-	cudaSystem.DeletePtr(cuda_particlePropertiesList);
+	cudaSystem.DeletePtr(cuda_sceneProperties);
+	cudaSystem.DeletePtr(cuda_states);
 }
 
-Vector<PointVertex> FluidSimulation::GetFluidParticleData()
+Vector<LiquidVertex> FluidSimulation::GetFluidParticleData()
 {
-	return cudaSystem.GetCudaData<PointVertex>(cuda_particleList, m_instanceCount);
-}
-
-Vector<FluidVertexProperties> FluidSimulation::GetFluidParticlePropertiesData()
-{
-	return cudaSystem.GetCudaData<FluidVertexProperties>(cuda_particlePropertiesList, m_instanceCount);
+	return cudaSystem.GetCudaData<LiquidVertex>(cuda_particleList, m_instanceCount);
 }

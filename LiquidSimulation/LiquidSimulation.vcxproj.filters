@@ -69,9 +69,6 @@
     <ClInclude Include="CudaError.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="VertexExtProperties.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="RegisterPushConstantCommands.h">
       <Filter>Header Files</Filter>
     </ClInclude>

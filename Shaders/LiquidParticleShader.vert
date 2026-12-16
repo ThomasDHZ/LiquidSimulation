@@ -26,9 +26,9 @@ layout(push_constant) uniform SceneDataPushConstant
 } sceneDataPushConstant;
 SceneDataBuffer sceneData = GetSceneDataBuffer(sceneDataPushConstant.SceneDataBufferPtr);
 
-layout (location = 0)  in vec3   VS_Position;
-layout (location = 1)  in float  VS_Radius;
-layout (location = 2)  in vec4   VS_Color;
+layout (location = 0)  in vec3  VS_Position;
+layout (location = 1)  in float VS_Radius;
+layout (location = 2)  in vec4  VS_Color;
 layout (location = 3)  in vec3  Velocity;
 layout (location = 4)  in float Density;
 layout (location = 5)  in vec3  Force;

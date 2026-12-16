@@ -11,8 +11,7 @@ void RegisterVertexLayouts()
 	meshSystem.CreateVertexLayoutMemoryPool(kVertexLayout_Line3DVertex, sizeof(LineVertex3d), 16u, true);
 	meshSystem.CreateVertexLayoutMemoryPool(kVertexLayout_PointVertex, sizeof(PointVertex), 4096u, true);
 	meshSystem.CreateVertexLayoutMemoryPool(kVertexLayout_TextVertex, sizeof(TextVertex2d), 1024u, true);
-
-	meshSystem.CreateVertexExtPropertiesMemoryPool(kVertexExtProperties_Liquid, sizeof(FluidVertexProperties), 4096u, true);
+	meshSystem.CreateVertexLayoutMemoryPool(kVertexLayout_LiquidVertex, sizeof(LiquidVertex), 4096u, true);
 }
 
 void RegisterVertexUpdateCommand()

@@ -19,8 +19,8 @@
 FluidSimulation fluidSimulation = FluidSimulation();
 
 void UpdateImGui();
-void LoadScene(SharedPtr<Camera>& perspectiveCamera);
-void Update(SharedPtr<Camera>& perspectiveCamera, float deltaTime);
+void LoadScene(SharedPtr<Camera>& perspectiveCamera, SystemClock& systemClock);
+void Update(SharedPtr<Camera>& perspectiveCamera, float deltaTime, SystemClock& systemClock);
 void Draw(float deltaTime);
 void Destroy();
 void RegisterCommandsAndSettings();
@@ -45,12 +45,12 @@ int main()
         RegisterCommandsAndSettings();
         shaderSystem.CompileShaders(configSystem.ShaderSourceDirectory.c_str(), configSystem.CompiledShaderOutputDirectory.c_str());
         levelSystem.PresentingAttachmentTextureId = VkGuid("6d2051be-cc66-40e2-885d-b77bb4d87bf0");
-        LoadScene(PerspectiveCamera);
+        LoadScene(PerspectiveCamera, systemClock);
         while (!vulkanWindow.ShouldClose())
         {
             const float frameTime = deltaTime.GetFrameTime();
             vulkanWindow.PollEvents();
-            Update(PerspectiveCamera, frameTime);
+            Update(PerspectiveCamera, frameTime, systemClock);
             UpdateImGui();
             Draw(frameTime);
             deltaTime.EndFrameTime();
@@ -93,19 +93,21 @@ void UpdateImGui()
     imGuiSystem.EndFrame();
 }
 
-void LoadScene(SharedPtr<Camera>& perspectiveCamera)
+void LoadScene(SharedPtr<Camera>& perspectiveCamera, SystemClock& systemClock)
 {
     cameraSystem.CreateCamera(CameraTypeEnum::kPixelPerfectOrthographicCam, vec2((float)vulkan.RenderPassResolution().x, (float)vulkan.RenderPassResolution().y), vec2(0.0f, 0.0f));
     perspectiveCamera = std::make_shared<Camera>(Camera_PerspectiveCamera(vec2((float)vulkan.RenderPassResolution().x, (float)vulkan.RenderPassResolution().y), vec3(0.0f, 0.0f, 0.0f)));
 
-    fluidSimulation.StartUp(64 * 64);
+    float systemTime = systemClock.SystemUpTime();
+    fluidSimulation.StartUp(64 * 64, systemTime);
     std::optional<MemoryPoolLoader> memoryPool = memoryPoolSystem.GetMemoryPoolInfo();
     levelSystem.RenderPassDrawList.emplace_back(renderSystem.LoadRenderPass("RenderPass/LiquidRenderPass.json", memoryPool));
     levelSystem.RenderPassDrawList.emplace_back(renderSystem.LoadRenderPass("RenderPass/HdrRenderPass.json", memoryPool));
 }
 
-void Update(SharedPtr<Camera>& perspectiveCamera, float deltaTime)
+void Update(SharedPtr<Camera>& perspectiveCamera, float deltaTime, SystemClock& systemClock)
 {
+    float systemTime = systemClock.SystemUpTime();
     Camera_UpdateOrthographicPixelPerfect(cameraSystem.CameraList[cameraSystem.ActiveCameraIndex]);
     Camera_PerspectiveUpdate(*perspectiveCamera);
 
@@ -138,7 +140,7 @@ void Update(SharedPtr<Camera>& perspectiveCamera, float deltaTime)
     sceneDataBuffer.PointLightViewIndex = 0;
     sceneDataBuffer.PointLightShadowMapCellSize = 64.0f;
 
-    fluidSimulation.Update(deltaTime);
+    fluidSimulation.Update(deltaTime, systemTime);
     meshSystem.Update(deltaTime);
 }
 
