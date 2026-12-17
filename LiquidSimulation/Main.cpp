@@ -86,6 +86,9 @@ void UpdateImGui()
     imGuiSystem.SliderFloat("CollisionDampening ", &fluidSimulation.SceneProperties().CollisionDampening, 0.0f, 1.0f);
     imGuiSystem.SliderFloat("ParticleRadius ", &fluidSimulation.SceneProperties().Radius, 0.0f, 100.0f);
     imGuiSystem.SliderFloat("Gravity ", &fluidSimulation.SceneProperties().Gravity, 0.0f, 100.0f);
+    imGuiSystem.SliderFloat("TargetDensity ", &fluidSimulation.SceneProperties().TargetDensity, 0.0f, 1.0f);
+    imGuiSystem.SliderFloat("PressureMultiplier ", &fluidSimulation.SceneProperties().PressureMultiplier, 0.0f, 2000.0f);
+
     if (imGuiSystem.Button("RestartScene"))
     {
         fluidSimulation.RestartSimulation();
@@ -99,7 +102,7 @@ void LoadScene(SharedPtr<Camera>& perspectiveCamera, SystemClock& systemClock)
     perspectiveCamera = std::make_shared<Camera>(Camera_PerspectiveCamera(vec2((float)vulkan.RenderPassResolution().x, (float)vulkan.RenderPassResolution().y), vec3(0.0f, 0.0f, 0.0f)));
 
     float systemTime = systemClock.SystemUpTime();
-    fluidSimulation.StartUp(64 * 64, systemTime);
+    fluidSimulation.StartUp(32 * 32, systemTime);
     std::optional<MemoryPoolLoader> memoryPool = memoryPoolSystem.GetMemoryPoolInfo();
     levelSystem.RenderPassDrawList.emplace_back(renderSystem.LoadRenderPass("RenderPass/LiquidRenderPass.json", memoryPool));
     levelSystem.RenderPassDrawList.emplace_back(renderSystem.LoadRenderPass("RenderPass/HdrRenderPass.json", memoryPool));

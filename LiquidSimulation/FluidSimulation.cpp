@@ -36,7 +36,7 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 	};
 	m_liquidMeshId = meshSystem.CreateMesh("__liquidParticals__", MeshTypeEnum::kMesh_StaticMesh, vertexLayout, 0, DrawFlagBits::kDrawFlag_DrawMesh);
 
-	CudaStartUp(cuda_states, systemTime);
+	CudaStartUp(cuda_states, cuda_sceneProperties, systemTime);
 	RestartSimulation();
 }
 
@@ -55,7 +55,7 @@ void FluidSimulation::Update(float deltaTime, float systemTime)
 
 void FluidSimulation::RestartSimulation()
 {
-	cuda_particleList = CreateFluidData(cuda_particleList, m_instanceCount);
+	cuda_particleList = CreateFluidData(cuda_particleList, cuda_sceneProperties, m_instanceCount);
 }
 
 void FluidSimulation::Destroy()

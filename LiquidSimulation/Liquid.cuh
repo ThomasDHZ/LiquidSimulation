@@ -13,12 +13,12 @@
 
 struct FluidParticleSceneProperties
 {
-	float  Gravity = 9.81f;
+	float  Gravity = 0.0f;
 	float  Radius = 64.0f;
-	float  SmoothingRadius = 10.0f;
+	float  SmoothingRadius = 150.0f;
 	float  CollisionDampening = 0.3f;
-	float  TargetDensity = 0.0f;
-	float  PressureMultiplier = 0.0f;
+	float  TargetDensity = 2.75f;
+	float  PressureMultiplier = 500.0f;
 };
 
 __device__ mat4  MatrixTRS(const vec3& pos, const vec3& rot, const vec3& scale);
@@ -28,13 +28,13 @@ __device__ float Cuda_FluidSmoothing(float radius, float dst);
 __device__ float Cuda_FluidSmoothingDerivative(float radius, float distance);
 
 __global__ void  Cuda_Random(curandState* states, uint64 seed);
-__global__ void  Cuda_CreateFluidData(LiquidVertex* liquidVertexList, uint width, uint height);
+__global__ void  Cuda_CreateFluidData(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height);
 __global__ void  Cuda_CalculateVelocity(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime);
 __global__ void  Cuda_CalculatePosition(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime);
 __global__ void  Cuda_CalculatePressureForce(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, curandState* state, uint width, uint height, float deltaTime);
 __global__ void  Cuda_CalculateDensity2d(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height);
 __global__ void  Cuda_CalculateCollision(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime);
 
-void			 CudaStartUp(curandState* states, float systemTime);
-LiquidVertex*	 CreateFluidData(LiquidVertex* fluidParticleInstanceListPtr, uint32 instanceCount);
+void			 CudaStartUp(curandState* states, FluidParticleSceneProperties* sceneProperties, float systemTime);
+LiquidVertex*	 CreateFluidData(LiquidVertex* fluidParticleInstanceListPtr, FluidParticleSceneProperties* sceneProperties, uint32 instanceCount);
 void			 UpdateFluidInstanceData(LiquidVertex* fluidParticleInstanceListPtr, FluidParticleSceneProperties* sceneProperties, curandState* cuda_states, float deltaTime, float systemTime);

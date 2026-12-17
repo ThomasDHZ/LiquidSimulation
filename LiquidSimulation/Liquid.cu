@@ -44,31 +44,39 @@ __device__ vec2 Cuda_RandomDirection(curandState* state)
 	return vec2(sinf(phi), cosf(phi));
 }
 
-float Cuda_DensityToPressure(FluidParticleSceneProperties* sceneProperties, float density)
+__device__ float Cuda_DensityToPressure(FluidParticleSceneProperties* sceneProperties, float density)
 {
 	float densityError = density - sceneProperties->TargetDensity;
 	return densityError * sceneProperties->PressureMultiplier;
 }
 
-float Cuda_FluidSmoothing(float radius, float distance)
+__device__ float Cuda_FluidSmoothing(float radius, float distance)
 {
 	const float PI = 3.14159265f;
-	float r2 = radius * radius;
-	float d2 = distance * distance;
-	float h8 = r2 * r2 * r2 * r2;
+	//float r2 = radius * radius;
+	//float d2 = distance * distance;
+	//float h8 = r2 * r2 * r2 * r2;
 
-	float volume = PI * h8 / 4.0f;
-	float value = fmaxf(0.0f, r2 - d2);
+	//float volume = PI * h8 / 4.0f;
+	//float value = fmaxf(0.0f, r2 - d2);
 
-	return value * value * value / volume;
+	//return value * value * value / volume;
+	if (distance >= radius) return 0;
+	float volume = (PI * pow(radius, 4)) / 6;
+	return(radius - distance) * (radius - distance) / volume;
 }
 
 float Cuda_FluidSmoothingDerivative(float radius, float distance)
 {
-	const float eps = 0.0001f;
-	float a = Cuda_FluidSmoothing(radius, distance + eps);
-	float b = Cuda_FluidSmoothing(radius, distance - eps);
-	return (a - b) / (2.0f * eps);
+	const float PI = 3.14159265f;
+	//const float eps = 0.0001f;
+	//float a = Cuda_FluidSmoothing(radius, distance + eps);
+	//float b = Cuda_FluidSmoothing(radius, distance - eps);
+	//return (a - b) / (2.0f * eps);
+	if (distance >= radius) return 0.0f;
+
+	float scale = 12.0f / (pow(radius, 4) * PI);
+	return(distance - radius) * scale;
 }
 
 __global__ void Cuda_CalculateVelocity(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height, float deltaTime)
@@ -82,7 +90,7 @@ __global__ void Cuda_CalculateVelocity(LiquidVertex* liquidVertexList, FluidPart
 
 	uint idx = ty * width + tx;
 	LiquidVertex fluidParticleProperties = liquidVertexList[idx];
-	fluidParticleProperties.Velocity.z -= gravity * deltaTime;
+	//fluidParticleProperties.Velocity.y -= gravity * deltaTime;
 	liquidVertexList[idx] = fluidParticleProperties;
 }
 
@@ -159,7 +167,7 @@ __global__ void Cuda_CalculateDensity2d(LiquidVertex* liquidVertexList, FluidPar
 	liquidVertexList[index] = fluidParticle;
 }
 
-__global__ void Cuda_CreateFluidData(LiquidVertex* liquidVertexList, uint width, uint height)
+__global__ void Cuda_CreateFluidData(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint width, uint height)
 {
 	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
 	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
@@ -168,8 +176,8 @@ __global__ void Cuda_CreateFluidData(LiquidVertex* liquidVertexList, uint width,
 	uint idx = ty * width + tx;
 	liquidVertexList[idx] = LiquidVertex
 	{
-		.Position = vec3(tx * 100, ty * 100, 0.0f),
-		.Radius = 64.0f,
+		.Position = vec3(sceneProperties->Radius + (tx * sceneProperties->Radius), ty * sceneProperties->Radius, 0.0f),
+		.Radius = 32.0f,
 		.Color = vec4(0.0f, 0.0f, 0.0f, 0.5f),
 		.Velocity = vec3(0.0f),
 		.Density = 0.0f,
@@ -210,21 +218,21 @@ __global__ void Cuda_CalculateCollision(LiquidVertex* liquidVertexList, FluidPar
 	liquidVertexList[idx] = fluidParticle;
 }
 
-void CudaStartUp(curandState* states, float systemTime)
+void CudaStartUp(curandState* states, FluidParticleSceneProperties* sceneProperties, float systemTime)
 {
-	uint32 size = 64 * 64;
+	uint32 size = 32 * 32;
 	dim3 blockSize(16, 16, 1);
-	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
+	dim3 gridSize((32 + blockSize.x - 1) / blockSize.x, (32 + blockSize.y - 1) / blockSize.y, 1);
 	Cuda_Random << <gridSize, blockSize >> > (states, systemTime);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
 }
 
-LiquidVertex* CreateFluidData(LiquidVertex* liquidVertexList, uint32 instanceCount)
+LiquidVertex* CreateFluidData(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, uint32 instanceCount)
 {
 	dim3 blockSize(16, 16, 1);
-	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	Cuda_CreateFluidData << <gridSize, blockSize >> > (liquidVertexList, 64, 64);
+	dim3 gridSize((32 + blockSize.x - 1) / blockSize.x, (32 + blockSize.y - 1) / blockSize.y, 1);
+	Cuda_CreateFluidData << <gridSize, blockSize >> > (liquidVertexList, sceneProperties, 32, 32);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
 	return liquidVertexList;
@@ -232,14 +240,14 @@ LiquidVertex* CreateFluidData(LiquidVertex* liquidVertexList, uint32 instanceCou
 
 void UpdateFluidInstanceData(LiquidVertex* liquidVertexList, FluidParticleSceneProperties* sceneProperties, curandState* states, float deltaTime, float systemTime)
 {
-	uint32 size = 64 * 64;
+	uint32 size = 32 * 32;
 	dim3 blockSize(16, 16, 1);
-	dim3 gridSize((64 + blockSize.x - 1) / blockSize.x, (64 + blockSize.y - 1) / blockSize.y, 1);
-	Cuda_CalculateDensity2d<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64);
-	Cuda_CalculatePressureForce<<<gridSize, blockSize>>> (liquidVertexList, sceneProperties, states, 64, 64, deltaTime);
-	Cuda_CalculateVelocity<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64, deltaTime);
-	Cuda_CalculatePosition<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64, deltaTime);
-	Cuda_CalculateCollision<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 64, 64, deltaTime);
+	dim3 gridSize((32 + blockSize.x - 1) / blockSize.x, (32 + blockSize.y - 1) / blockSize.y, 1);
+	Cuda_CalculateDensity2d<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 32, 32);
+	Cuda_CalculatePressureForce<<<gridSize, blockSize>>> (liquidVertexList, sceneProperties, states, 32, 32, deltaTime);
+	Cuda_CalculateVelocity<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 32, 32, deltaTime);
+	Cuda_CalculatePosition<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 32, 32, deltaTime);
+	Cuda_CalculateCollision<<<gridSize, blockSize>>>(liquidVertexList, sceneProperties, 32, 32, deltaTime);
 	CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 	CUDA_THROW_IF_FAIL(cudaGetLastError());
 }
