@@ -15,7 +15,6 @@ layout(push_constant) uniform SceneDataPushConstant
     int      MeshBufferIndex;
     float    LevelHeightScale;
     uint64_t SceneDataBufferPtr;
-    uint64_t VertexExtPropertiesBufferPtr;
     uint64_t MeshPropertiesBufferPtr; 
     uint64_t MaterialPropertiesBufferPtr; 
     uint64_t DirectionalLightPropertiesBufferPtr; 

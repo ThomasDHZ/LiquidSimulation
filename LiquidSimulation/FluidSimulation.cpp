@@ -55,7 +55,7 @@ void FluidSimulation::Update(float deltaTime, float systemTime)
 
 void FluidSimulation::RestartSimulation()
 {
-	cuda_particleList = CreateFluidData(cuda_particleList, cuda_sceneProperties, m_instanceCount);
+	cuda_particleList = CreateFluidData(cuda_particleList, cuda_sceneProperties, cuda_states, m_instanceCount);
 }
 
 void FluidSimulation::Destroy()
