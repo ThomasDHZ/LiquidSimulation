@@ -62,9 +62,9 @@ __device__ int Cuda_NextPrimeNumber(int number)
 	return candidate;
 }
 
-__device__ ivec2 Cuda_CellLookup(vec2 position, float cellSize)
+__device__ ivec3 Cuda_CellLookup(vec3 position, float cellSize)
 {
-	return ivec2(static_cast<int>(floorf(position.x / cellSize)), static_cast<int>(floorf(position.y / cellSize)));
+	return ivec3(static_cast<int>(floorf(position.x / cellSize)), static_cast<int>(floorf(position.y / cellSize)), static_cast<int>(floorf(position.z / cellSize)));
 }
 
 __global__ void Cuda_Random(curandState* states, uint64 seed) 
@@ -73,17 +73,14 @@ __global__ void Cuda_Random(curandState* states, uint64 seed)
 	curand_init(seed, idx, 0, &states[idx]);
 }
 
-__device__ uint Cuda_CoordsToHash(float cellSize, vec2 vertexPosition, uint width, uint height)
+__device__ uint Cuda_CalcGridHash(vec2 vertexPosition, uint instanceCount)
 {
-	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
-	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
-	if (tx >= width || ty >= height) return;
+	const uint p1 = 73856093u;
+	const uint p2 = 19349663u;
+	const uint p3 = 83492791u;
 
-	uint   idx  = ty * width + tx;
-	ivec2  cell = Cuda_CellLookup(vertexPosition, cellSize);
-	int    hash = (cell.x * 15823) +
-				  (cell.y * 9737333);
-	return hash % (width * height);
+	uint hash = (static_cast<uint>(vertexPosition.x) * p1) ^ (static_cast<uint>(vertexPosition.y) * p2);
+	return hash % instanceCount;
 }
 
 __device__ vec2 Cuda_RandomDirection(curandState* state) 
@@ -234,6 +231,31 @@ __global__ void Cuda_CreateFluidData(LiquidVertex* liquidVertexList, FluidPartic
 		.Force = vec3(0.0f),
 		.Pressure = 0.0f
 	};
+}
+
+__global__ void  Cuda_CellCount(LiquidVertex* liquidVertexList, uint32* cellCountList, uint32 cellSize, uint32 numberOfBuckets, uint width, uint height)
+{
+	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
+	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
+	if (tx >= width || ty >= height) return;
+
+	uint idx = ty * width + tx;
+	ivec2 cell = Cuda_CellLookup(liquidVertexList[idx].Position, cellSize);
+	uint hash = Cuda_CalcGridHash(cell, numberOfBuckets);
+	atomicAdd(&cellCountList[hash], 1);
+}
+
+__global__ void Cuda_SortParticles(LiquidVertex* liquidVertexList, uint32* cellCountList, uint32* cellStartIndex, uint32 cellSize, uint32 numberOfBuckets, uint width, uint height)
+{
+	const uint tx = blockIdx.x * blockDim.x + threadIdx.x;
+	const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
+	if (tx >= width || ty >= height) return;
+
+	uint idx = ty * width + tx;
+	ivec2 cell = Cuda_CellLookup(liquidVertexList[idx].Position, cellSize);
+	uint hash = Cuda_CalcGridHash(cell, numberOfBuckets);
+	//uint slot = atomicAdd(&cellStart[hash], 1);
+	//sortedIdx[slot] = i;
 }
 
 __global__ void Cuda_UpdateSpacialLookUp()
