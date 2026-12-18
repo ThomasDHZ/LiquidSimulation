@@ -7,13 +7,10 @@
 class FluidSimulation
 {
 private:
-	uint32						  m_liquidMeshId = UINT32_MAX;
-	uint32						  m_instanceCount = UINT32_MAX;
-	FluidParticleSceneProperties  m_sceneProperties;
-
-	LiquidVertex*				  cuda_particleList = nullptr;
-	FluidParticleSceneProperties* cuda_sceneProperties = nullptr;
-	curandState*				  cuda_states = nullptr;
+	uint32										   m_liquidMeshId = UINT32_MAX;
+	LiquidSimulator::FluidParticleSceneProperties  m_sceneProperties;
+	LiquidSimulator::FluidCudaState				   m_cudaState;
+	LiquidSimulator::FluidCudaState*			   gpu_cudaState;
 
 public:
 	FluidSimulation();
@@ -25,6 +22,5 @@ public:
 	void Destroy();
 
 	Vector<LiquidVertex>		   GetFluidParticleData();
-	FluidParticleSceneProperties&  SceneProperties() { return m_sceneProperties; }
+	LiquidSimulator::FluidParticleSceneProperties& SceneProperties() { return m_sceneProperties; }
 };
-
