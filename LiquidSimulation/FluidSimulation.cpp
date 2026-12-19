@@ -30,13 +30,16 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 		.InstanceCount = instanceCount,
 		.Width = 32,
 		.Height = 32,
-		.DeltaTime = 0.0f,
+		.CellCount = 32 * 32,
+		.CellSize = m_sceneProperties.SmoothingRadius,
+		.DeltaTime = 0.0f
 	};
 	m_cudaState.CudaParticleList = cudaSystem.AddCudaPtrBuffer<LiquidVertex>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
 	m_cudaState.CudaSceneProperties = cudaSystem.AddCudaPtrBuffer<FluidParticleSceneProperties>(&m_sceneProperties, 1, __FILE__, __LINE__, __func__);
 	m_cudaState.CudaStates = cudaSystem.AddCudaPtrBuffer<curandState>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
-	m_cudaState.CudaCellCounts = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
-	m_cudaState.CudaCellStartIndex = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
+	m_cudaState.CudaCellCounts = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.CellCount, __FILE__, __LINE__, __func__);
+	m_cudaState.CudaCellStartIndex = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.CellCount, __FILE__, __LINE__, __func__);
+	m_cudaState.CudaParticleOrder = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
 	gpu_cudaState = cudaSystem.AddCudaPtrBuffer<FluidCudaState>(&m_cudaState, 1, __FILE__, __LINE__, __func__);
 
 	auto fluidParticle = GetFluidParticleData();
@@ -50,6 +53,7 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 	};
 	m_liquidMeshId = meshSystem.CreateMesh("__liquidParticals__", MeshTypeEnum::kMesh_StaticMesh, vertexLayout, 0, DrawFlagBits::kDrawFlag_DrawMesh);
 
+	cudaMemset(m_cudaState.CudaCellCounts, 0, m_cudaState.CellCount * sizeof(uint32));
 	CudaStartUp(gpu_cudaState, m_cudaState.Width, m_cudaState.Height);
 	RestartSimulation();
 }
@@ -57,7 +61,7 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 void FluidSimulation::Update(float deltaTime, float systemTime)
 {
 	m_cudaState.DeltaTime = deltaTime;
-
+	cudaMemset(m_cudaState.CudaCellCounts, 0, m_cudaState.CellCount * sizeof(uint32));
 	cudaSystem.UpdateCudaData(&m_sceneProperties, m_cudaState.CudaSceneProperties, 1);
 	cudaSystem.UpdateCudaData(&m_cudaState, gpu_cudaState, 1);
 
