@@ -23,6 +23,7 @@ namespace LiquidSimulator
 		float  PressureMultiplier = 40.0f;
 	};
 
+
 	struct alignas(16) FluidCudaState
 	{
 		uint32						  InstanceCount = 0;
@@ -44,7 +45,7 @@ namespace LiquidSimulator
 	__device__ int   Cuda_NextPrimeNumber(int number);
 	__device__ uint  Cuda_CalcGridHash(ivec2 cell, uint cellCount);
 	__device__ vec2  Cuda_RandomDirection(curandState* state);
-	__device__ ivec3 Cuda_CellLookup(vec3 position, float cellSize);
+	__device__ ivec2 Cuda_CellLookup(vec3 position, float cellSize);
 	__device__ float Cuda_FluidSmoothing(float radius, float dst);
 	__device__ float Cuda_FluidSmoothingDerivative(float radius, float distance);
 	__device__ float Cuda_DensityToPressure(FluidParticleSceneProperties* sceneProperties, float density);
@@ -53,7 +54,6 @@ namespace LiquidSimulator
 	__global__ void  Cuda_Random(FluidCudaState* state, uint64 seed);
 	__global__ void  Cuda_CreateFluidData(FluidCudaState* state);
 	__global__ void  Cuda_CellCount(FluidCudaState* state);
-	__global__ void  Cuda_UpdateSpacialLookUp();
 	__global__ void  Cuda_SortParticles(FluidCudaState* state);
 	__global__ void  Cuda_CalculateVelocity(FluidCudaState* state);
 	__global__ void  Cuda_CalculatePosition(FluidCudaState* state);
@@ -63,5 +63,5 @@ namespace LiquidSimulator
 
 	void			 CudaStartUp(FluidCudaState* state, uint32 width, uint32 height);
 	void			 CreateFluidData(FluidCudaState* state, uint32 width, uint32 height);
-	void			 UpdateFluidInstanceData(FluidCudaState* state, uint32 width, uint32 height);
+	void			 UpdateFluidInstanceData(FluidCudaState& state, FluidCudaState* gpuState, uint32 width, uint32 height);
 }

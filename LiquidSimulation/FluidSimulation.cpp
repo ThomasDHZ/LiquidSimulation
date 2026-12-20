@@ -30,7 +30,7 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 		.InstanceCount = instanceCount,
 		.Width = 32,
 		.Height = 32,
-		.CellCount = 32 * 32,
+		.CellCount = vulkan.RenderPassResolution().x / static_cast<uint32>(m_sceneProperties.SmoothingRadius) + vulkan.RenderPassResolution().y / static_cast<uint32>(m_sceneProperties.SmoothingRadius),
 		.CellSize = m_sceneProperties.SmoothingRadius,
 		.DeltaTime = 0.0f
 	};
@@ -61,12 +61,11 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 void FluidSimulation::Update(float deltaTime, float systemTime)
 {
 	m_cudaState.DeltaTime = deltaTime;
-	cudaMemset(m_cudaState.CudaCellCounts, 0, m_cudaState.CellCount * sizeof(uint32));
 	cudaSystem.UpdateCudaData(&m_sceneProperties, m_cudaState.CudaSceneProperties, 1);
 	cudaSystem.UpdateCudaData(&m_cudaState, gpu_cudaState, 1);
 
 	size_t count = SIZE_MAX;
-	UpdateFluidInstanceData(gpu_cudaState, m_cudaState.Width, m_cudaState.Height);
+	UpdateFluidInstanceData(m_cudaState, gpu_cudaState, m_cudaState.Width, m_cudaState.Height);
 
 	Vector<LiquidVertex> vertexices = GetFluidParticleData();
 	void* vertexData = meshSystem.GetVertexData(m_liquidMeshId, count);
