@@ -39,6 +39,7 @@ void FluidSimulation::StartUp(uint instanceCount, float systemTime)
 	m_cudaState.CudaStates = cudaSystem.AddCudaPtrBuffer<curandState>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
 	m_cudaState.CudaCellCounts = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.CellCount, __FILE__, __LINE__, __func__);
 	m_cudaState.CudaCellStartIndex = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.CellCount, __FILE__, __LINE__, __func__);
+	m_cudaState.CudaCellOffsets = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.CellCount, __FILE__, __LINE__, __func__);
 	m_cudaState.CudaParticleOrder = cudaSystem.AddCudaPtrBuffer<uint32>(m_cudaState.InstanceCount, __FILE__, __LINE__, __func__);
 	gpu_cudaState = cudaSystem.AddCudaPtrBuffer<FluidCudaState>(&m_cudaState, 1, __FILE__, __LINE__, __func__);
 

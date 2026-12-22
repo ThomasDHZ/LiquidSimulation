@@ -37,6 +37,7 @@ namespace LiquidSimulator
 		curandState*				  CudaStates = nullptr;
 		uint32*						  CudaCellCounts = nullptr;
 		uint32*						  CudaCellStartIndex = nullptr;
+		uint32*						  CudaCellOffsets = nullptr;
 		uint32*						  CudaParticleOrder = nullptr;
 	};
 

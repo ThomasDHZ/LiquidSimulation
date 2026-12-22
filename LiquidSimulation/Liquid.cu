@@ -111,12 +111,11 @@ namespace LiquidSimulator
 		return(radius - distance) * (radius - distance) / volume;
 	}
 
-	float Cuda_FluidSmoothingDerivative(float radius, float distance)
+	__device__ float Cuda_FluidSmoothingDerivative(float radius, float distance)
 	{
 		if (distance >= radius) return 0.0f;
-
-		float scale = 12.0f / (pow(radius, 4) * Pi);
-		return(distance - radius) * scale;
+		float scale = 12.0f / (powf(radius, 4) * Pi);
+		return (distance - radius) * scale;
 	}
 
 	__global__ void Cuda_CreateFluidData(FluidCudaState* state)
@@ -179,8 +178,14 @@ namespace LiquidSimulator
 		uint idx = ty * state->Width + tx;
 		ivec2 cell = Cuda_CellLookup(state->CudaParticleList[idx].Position, state->CellSize);
 		uint hash = Cuda_CalcGridHash(cell, state->CellCount);
-		uint slot = atomicAdd(&state->CudaCellCounts[hash], 1);
-		state->CudaParticleOrder[state->CudaCellStartIndex[hash] + slot] = idx;
+
+		// Use the dedicated offsets array – do NOT touch CudaCellCounts
+		uint slot = atomicAdd(&state->CudaCellOffsets[hash], 1);
+		uint dest = state->CudaCellStartIndex[hash] + slot;
+
+		// Safety (remove later once stable)
+		if (dest < state->InstanceCount)
+			state->CudaParticleOrder[dest] = idx;
 	}
 
 	__global__ void Cuda_CalculateDensity2d(FluidCudaState* state)
@@ -190,27 +195,38 @@ namespace LiquidSimulator
 		if (tx >= state->Width || ty >= state->Height) return;
 
 		const uint index = ty * state->Width + tx;
+		const uint particleCount = state->InstanceCount;
 		const vec3 pos = state->CudaParticleList[index].Position;
 		const ivec2 cell = Cuda_CellLookup(pos, state->CellSize);
 
 		float density = 0.0f;
 		const float mass = 1.0f;
+
 		for (int y = -1; y <= 1; ++y)
-		{
 			for (int x = -1; x <= 1; ++x)
 			{
 				ivec2 ncell = cell + ivec2(x, y);
 				uint nhash = Cuda_CalcGridHash(ncell, state->CellCount);
+				if (nhash >= state->CellCount) continue;
+
 				uint start = state->CudaCellStartIndex[nhash];
 				uint count = state->CudaCellCounts[nhash];
-				for (uint z = 0; z < count; ++z)
+				if (start >= particleCount) continue;
+
+				uint end = start + count;
+				if (end > particleCount) end = particleCount;
+
+				for (uint z = start; z < end; ++z)
 				{
-					uint pid = state->CudaParticleOrder[start + z];
-					float dist = glm::length(state->CudaParticleList[pid].Position - pos);
+					uint pid = state->CudaParticleOrder[z];
+					if (pid >= particleCount) continue;
+
+					const vec3 otherPos = state->CudaParticleList[pid].Position;
+					vec3 d = vec3(otherPos.x - pos.x, otherPos.y - pos.y, otherPos.z - pos.z);
+					float dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
 					density += mass * Cuda_FluidSmoothing(state->CudaSceneProperties->SmoothingRadius, dist);
 				}
 			}
-		}
 		state->CudaParticleList[index].Density = density;
 	}
 
@@ -220,48 +236,57 @@ namespace LiquidSimulator
 		const uint ty = blockIdx.y * blockDim.y + threadIdx.y;
 		if (tx >= state->Width || ty >= state->Height) return;
 
-		uint index = ty * state->Width + tx;
+		const uint index = ty * state->Width + tx;
+		const uint particleCount = state->InstanceCount;
 		LiquidVertex self = state->CudaParticleList[index];
 		const float mass = 1.0f;
-		const uint count = state->Width * state->Height;
+		vec2 samplePoint = vec2(self.Position.x, self.Position.y);
+		ivec2 cell = Cuda_CellLookup(self.Position, state->CellSize);
 
 		vec2 pressureForce = vec2(0.0f);
-		vec2 samplePoint = vec2(self.Position);
-		float radiusSqr = state->CudaParticleList[index].Radius * state->CudaParticleList[index].Radius; 
-		ivec2 cell = Cuda_CellLookup(state->CudaParticleList[index].Position, state->CellSize);
-		for (int cellY = -1; cellY <= 1; ++cellY)
-		{
-			for (int cellX = -1; cellX <= 1; ++cellX)
+
+		for (int cy = -1; cy <= 1; ++cy)
+			for (int cx = -1; cx <= 1; ++cx)
 			{
-				ivec2 neighborCell = cell + ivec2(cellX, cellY);
-				uint cellIndex = Cuda_CalcGridHash(neighborCell, state->CellCount);
+				ivec2 ncell = cell + ivec2(cx, cy);
+				uint cellIndex = Cuda_CalcGridHash(ncell, state->CellCount);
+				if (cellIndex >= state->CellCount) continue;
 
-				uint cellStartIndex = state->CudaCellStartIndex[cellIndex];
-				uint cellCount = state->CudaCellCounts[cellIndex];
-				for (uint x = 0; x < cellCount; ++x)
+				uint start = state->CudaCellStartIndex[cellIndex];
+				uint count = state->CudaCellCounts[cellIndex];
+				if (start >= particleCount) continue;
+
+				uint end = start + count;
+				if (end > particleCount) end = particleCount;
+
+				for (uint z = start; z < end; ++z)
 				{
-					uint particleIndex = state->CudaParticleOrder[cellStartIndex + x];
-					if (particleIndex == index) continue;
+					uint pid = state->CudaParticleOrder[z];
+					if (pid >= particleCount || pid == index) continue;
 
-					vec2 otherPos = vec2(state->CudaParticleList[particleIndex].Position);
-					vec2 offset = otherPos - samplePoint;
-					float dist = glm::length(offset);
+					vec3 other = state->CudaParticleList[pid].Position;
+					vec2 offset = vec2(other.x, other.y) - samplePoint;
+					float dist = sqrtf(offset.x * offset.x + offset.y * offset.y);
 					if (dist < 0.0001f || dist > state->CudaSceneProperties->SmoothingRadius) continue;
 
 					vec2 dir = offset / dist;
-					float slope = Cuda_FluidSmoothingDerivative(state->CudaSceneProperties->SmoothingRadius, dist);
-					float density = state->CudaParticleList[particleIndex].Density;
-					if (density <= 0.0f) continue;
+					float slope = Cuda_FluidSmoothingDerivative(
+						state->CudaSceneProperties->SmoothingRadius, dist);
+					float dens = state->CudaParticleList[pid].Density;
+					if (dens <= 0.0f) continue;
 
-					float pressure = Cuda_CalculateSharedPressure(state->CudaSceneProperties, density, self.Density);
-					pressureForce += pressure * dir * slope * mass / density;
+					float pressure = Cuda_CalculateSharedPressure(
+						state->CudaSceneProperties, dens, self.Density);
+					pressureForce += pressure * dir * slope * mass / dens;
 				}
 			}
-		}
 
-		vec2 pressureAccelertation = pressureForce / self.Density;
-		self.Velocity.x += pressureAccelertation.x * state->DeltaTime;
-		self.Velocity.y += pressureAccelertation.y * state->DeltaTime;
+		if (self.Density > 0.0f)
+		{
+			vec2 accel = pressureForce / self.Density;
+			self.Velocity.x += accel.x * state->DeltaTime;
+			self.Velocity.y += accel.y * state->DeltaTime;
+		}
 		state->CudaParticleList[index] = self;
 	}
 
@@ -276,7 +301,7 @@ namespace LiquidSimulator
 
 		uint idx = ty * state->Width + tx;
 		LiquidVertex fluidParticleProperties = state->CudaParticleList[idx];
-		//fluidParticleProperties.Velocity.y -= gravity * deltaTime;
+		fluidParticleProperties.Velocity.y -= gravity * state->DeltaTime;
 		state->CudaParticleList[idx] = fluidParticleProperties;
 	}
 
@@ -348,20 +373,24 @@ namespace LiquidSimulator
 
 	void UpdateFluidInstanceData(FluidCudaState& state, FluidCudaState* gpuState, uint32 width, uint32 height)
 	{
-		dim3 blockSize(16, 16, 1);
-		dim3 gridSize((width + blockSize.x - 1) / blockSize.x, (height + blockSize.y - 1) / blockSize.y, 1);
-		Cuda_CellCount<<<gridSize, blockSize>>>(gpuState);
-		Cuda_BuildCellStart<<<1, 1 >>>(gpuState);
-		Cuda_SortParticles<<<gridSize, blockSize>>>(gpuState);
-
-		cudaMemset(state.CudaCellCounts, 0x00, state.CellCount * sizeof(uint32));
 		cudaSystem.UpdateCudaData(&state, gpuState, 1);
 
-		Cuda_CalculateDensity2d<<<gridSize, blockSize>>>(gpuState);
-		Cuda_CalculatePressureForce<<<gridSize, blockSize>>>(gpuState);
-		Cuda_CalculateVelocity<<<gridSize, blockSize>>>(gpuState);
-		Cuda_CalculatePosition<<<gridSize, blockSize>>>(gpuState);
-		Cuda_CalculateCollision<<<gridSize, blockSize>>>(gpuState);
+		const size_t cellBytes = state.CellCount * sizeof(uint32);
+		CUDA_THROW_IF_FAIL(cudaMemset(state.CudaCellCounts, 0, cellBytes));
+		CUDA_THROW_IF_FAIL(cudaMemset(state.CudaCellOffsets, 0, cellBytes));
+		CUDA_THROW_IF_FAIL(cudaMemset(state.CudaParticleOrder, 0xFF, state.InstanceCount * sizeof(uint32)));
+
+		dim3 block(16, 16);
+		dim3 grid((width + 15) / 16, (height + 15) / 16);
+
+		Cuda_CellCount << <grid, block >> > (gpuState);
+		Cuda_BuildCellStart << <1, 1 >> > (gpuState);
+		Cuda_SortParticles << <grid, block >> > (gpuState);
+		Cuda_CalculateDensity2d << <grid, block >> > (gpuState);
+		Cuda_CalculatePressureForce << <grid, block >> > (gpuState);
+		Cuda_CalculateVelocity << <grid, block >> > (gpuState);
+		Cuda_CalculatePosition << <grid, block >> > (gpuState);
+		Cuda_CalculateCollision << <grid, block >> > (gpuState);
 		CUDA_THROW_IF_FAIL(cudaDeviceSynchronize());
 		CUDA_THROW_IF_FAIL(cudaGetLastError());
 	}
